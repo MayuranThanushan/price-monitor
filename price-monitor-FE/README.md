@@ -1,73 +1,31 @@
-# React + TypeScript + Vite
+# Price Monitor website
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 18, TypeScript, Vite and Tailwind CSS. See the [main README](../README.md) for what the project does and how to run it.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+| Command | Does |
+| --- | --- |
+| `npm run dev` | Start on http://localhost:5173 |
+| `npm run typecheck` | Check types |
+| `npm run build` | Check types and build to `dist/` |
+| `npm run preview` | Serve the build locally |
 
-## React Compiler
+## Settings
 
-The React Compiler is currently not compatible with SWC. See [this issue](https://github.com/vitejs/vite-plugin-react/issues/428) for tracking the progress.
+`VITE_API_BASE_URL` is the API address without `/api`. Leave it empty when the API serves the website. Details: [SWITCH_BACKEND.md](docs/SWITCH_BACKEND.md).
 
-## Expanding the ESLint configuration
+## Layout
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+| Folder | Holds |
+| --- | --- |
+| `src/pages` | One folder per screen |
+| `src/components/ui` | Buttons, dialogs, fields, and loading, empty and error states |
+| `src/components/offers` | Offer card, offer panel and shop search |
+| `src/api` | Every API call, with types |
+| `src/hooks/useData.ts` | Shared queries, and `useAction` for saving with messages |
+| `src/context` | Sign-in state and messages |
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Style
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Black `#0E0E0E`, green `#16A34A`, white panels on `#F9FAFB`, Montserrat. Use `#15803D` (`brandGreen-text`) for green text and for buttons, because white on the brighter green is too faint to read easily. Shared classes `.panel`, `.field` and `.chip` are in `src/index.css`.

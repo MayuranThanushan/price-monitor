@@ -1,14 +1,14 @@
-const express = require('express');
-const router = express.Router();
+// Kept so older clients keep working. Trackers and categories are the same records.
+const router = require('express').Router();
 const auth = require('../middleware/auth');
-const ctrl = require('../controllers/categoryController');
-const validateCategory = require('../middleware/validateCategory');
+const trackers = require('../controllers/trackerController');
+const { stats } = require('../controllers/categoryController');
 
 router.use(auth);
-router.get('/', ctrl.list);
-router.get('/stats', ctrl.stats);
-router.post('/', validateCategory, ctrl.create);
-router.put('/:id', validateCategory, ctrl.update);
-router.delete('/:id', ctrl.remove);
+router.get('/', trackers.list);
+router.get('/stats', stats);
+router.post('/', trackers.create);
+router.put('/:id', trackers.update);
+router.delete('/:id', trackers.remove);
 
 module.exports = router;

@@ -1,13 +1,7 @@
-import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
-interface ProtectedRouteProps {
-  token: string | null;
-}
-
-export default function ProtectedRoute({ token }: ProtectedRouteProps){
-  if(!token){
-    return <Navigate to="/login" replace />;
-  }
-  return <Outlet />;
+// Remembers where the visitor was going, so a link in a reminder still opens after sign-in.
+export default function ProtectedRoute({ token }: { token: string | null }) {
+  const l = useLocation()
+  return token ? <Outlet /> : <Navigate to='/login' replace state={{ from: l.pathname + l.search }} />
 }

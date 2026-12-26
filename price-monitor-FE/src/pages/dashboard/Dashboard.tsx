@@ -1,140 +1,80 @@
-import React, { useRef } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getDashboardMetrics } from '../../api/metricsAPI'
-import { getHealth } from '../../api/healthAPI'
-import { getCategoryStats } from '../../api/categoryStatsAPI'
-import { listOffersGrouped } from '../../api/offersAPI'
-import DashboardLayout from '../../components/layout/DashboardLayout'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowRight, BellRing, CreditCard } from 'lucide-react'
+import { offers } from '../../api'
+import { useAuthStore } from '../../context/AuthStore'
 import PageContainer from '../../components/ui/PageContainer'
 import SectionClean from '../../components/ui/SectionClean'
-import StateBlock from '../../components/ui/StateBlock'
-import { useBackendGuard } from '../../hooks/useBackendGuard'
+import { ErrorState, Skeleton } from '../../components/ui/StateBlock'
 import StatCard from '../../components/dashboard/StatCard'
-import TrackerCard, { TrackerCardProps } from '../../components/dashboard/TrackerCard'
-import OfferCard from '../../components/dashboard/OfferCard'
+import OfferCard, { EndsBadge, useOpenOffer } from '../../components/offers/OfferCard'
+import MerchantInput from '../../components/offers/MerchantInput'
 import Button from '../../components/ui/Button'
-import { Plus } from 'lucide-react'
-import { currentApiHost } from '../../api/axiosClient'
-import { useToast } from '../../context/ToastStore'
+import { BankMark } from '../../components/ui/Bits'
+import { useCatalog } from '../../hooks/useData'
+import { longDay, whenLabel } from '../../utils/format'
 
-export default function Dashboard(){
-  const queryClient = useQueryClient();
-  const { showToast } = useToast();
-  const lastUpdatedRef = useRef<number>(Date.now());
-  const { data: statsData, isLoading: statsLoading, isError: statsError, error: statsErr, refetch: refetchStats } = useQuery(['category-stats'], () => getCategoryStats().then(r=>r.data), { refetchOnWindowFocus:false, onSuccess: () => { lastUpdatedRef.current = Date.now(); } })
-  const { data: metricsData, isError: metricsError, error: metricsErr, refetch: refetchMetrics } = useQuery(['dashboard-metrics'], () => getDashboardMetrics().then(r=>r.data), { refetchOnWindowFocus:false, onSuccess: () => { lastUpdatedRef.current = Date.now(); } })
-  const { data: healthData, isLoading: healthLoading, isError: healthError, refetch: refetchHealth } = useQuery(['health'], () => getHealth().then(r=>r.data), { refetchOnWindowFocus:false, refetchInterval: 60000, onSuccess: () => { lastUpdatedRef.current = Date.now(); } })
-  const { data: offersData, isLoading: offersLoading, isError: offersError, refetch: refetchOffers } = useQuery(['grouped-offers'], () => listOffersGrouped().then((r:any)=>r.data), { refetchOnWindowFocus:false, onSuccess: () => { lastUpdatedRef.current = Date.now(); } })
-    function handleRefresh() {
-      Promise.all([
-        refetchStats(),
-        refetchMetrics(),
-        refetchHealth(),
-        refetchOffers(),
-      ]).then(() => {
-        lastUpdatedRef.current = Date.now();
-        showToast('Dashboard data refreshed', 'success');
-      }).catch(() => {
-        showToast('Failed to refresh dashboard', 'error');
-      });
-    }
-
-    function formatTime(ts: number) {
-      const d = new Date(ts);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    }
-  useBackendGuard({ isError: statsError, error: statsErr })
-  useBackendGuard({ isError: metricsError, error: metricsErr })
-
-  const trackers: TrackerCardProps[] = (statsData?.data || []).map((c:any)=>{
-    // derive trend relative to midpoint between lowest & highest
-    let trend: 'UP'|'DOWN'|'SAME' = 'SAME';
-    if (c.lowestPrice != null && c.highestPrice != null && c.avgPrice != null) {
-      const mid = (c.lowestPrice + c.highestPrice) / 2;
-      if (c.avgPrice < mid * 0.95) trend = 'DOWN';
-      else if (c.avgPrice > mid * 1.05) trend = 'UP';
-    }
-    return {
-      id: c._id,
-      name: c.label || c.name || 'Unnamed',
-      url: c.baseUrl,
-      currentPrice: c.lowestPrice != null ? c.lowestPrice : undefined,
-      avgPrice: c.avgPrice != null ? c.avgPrice : undefined,
-      targetPrice: c.maxPrice != null ? c.maxPrice : undefined,
-      productCount: c.productCount,
-      trend,
-      status: c.productCount ? 'OK' : 'WATCH'
-    } as TrackerCardProps
-  })
-
-  const productsTracked = !metricsError ? metricsData?.data?.productsTracked : null
-  const alertsToday = !metricsError ? metricsData?.data?.alertsToday : null
-  const activeTrackers = !metricsError ? metricsData?.data?.activeTrackers : null
-  // offersData expected shape: { data: [{ shop: string, offers: Offer[] }] }
-  const flattenedOffers = (offersData?.data || []).flatMap((g:any) => g.offers || [])
-  const apiHost = currentApiHost().replace(/\/api$/, '')
-  const anyQueryError = statsError || metricsError || offersError || healthError
-
+function QuickCompare() {
+  const nav = useNavigate(), [merchant, setMerchant] = useState(''), [amount, setAmount] = useState('')
+  const go = (m = merchant) => { if (m.trim()) nav(`/compare?${new URLSearchParams({ merchant: m.trim(), ...(amount ? { amount } : {}) })}`) }
   return (
-    <DashboardLayout>
-      <PageContainer>
-        <SectionClean title='Overview' actions={
-          <Button size='sm' variant='secondary' onClick={handleRefresh}>
-            Refresh
-          </Button>
-        }>
-          <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4'>
-            <StatCard label='Active Trackers' value={activeTrackers ?? 'No data'} />
-            <StatCard label='Products Tracked' value={productsTracked ?? 'No data'} />
-            <StatCard label='Alerts Today' value={alertsToday ?? 'No data'} />
-            <StatCard label='Offers Available' value={flattenedOffers.length || (offersLoading ? 'Loading...' : offersError ? 'No data' : '0')} />
-            <StatCard label='API Uptime (s)' value={healthLoading ? '...' : healthError ? 'Down' : Math.floor(healthData?.uptime ?? 0)} />
+    <form onSubmit={e => { e.preventDefault(); go() }} className='mb-8 rounded-lg bg-brandBlack p-5 text-white sm:p-6'>
+      <h2 className='text-lg font-semibold'>Which card should I use?</h2>
+      <div className='mt-4 grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end'>
+        <div><label htmlFor='qc-shop' className='mb-1.5 block text-sm text-white/90'>Shop</label><MerchantInput id='qc-shop' value={merchant} onChange={setMerchant} onPick={setMerchant} /></div>
+        <label className='block'><span className='mb-1.5 block text-sm text-white/90'>Bill (Rs.)</span><input className='field' inputMode='numeric' value={amount} onChange={e => setAmount(e.target.value.replace(/\D/g, ''))} placeholder='Optional' /></label>
+        <Button type='submit' disabled={!merchant.trim()}>Find best card</Button>
+      </div>
+    </form>
+  )
+}
+
+export default function Dashboard() {
+  const { user } = useAuthStore(), { bank } = useCatalog(), open = useOpenOffer()
+  const { data: h, isLoading, isError, error, refetch } = useQuery(['home'], offers.home)
+  return (
+    <PageContainer title={user?.name ? `Hello, ${user.name.split(' ')[0]}` : 'Home'} description={h && longDay(h.today)}>
+      {isLoading && <Skeleton rows={4} />}
+      {isError && <ErrorState error={error} retry={refetch} />}
+      {h && h.cardCount === 0 && (
+        <div className='panel flex flex-col items-start gap-6 p-6 sm:flex-row sm:items-center sm:p-8'>
+          <div className='flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-brandGreen/10 text-brandGreen-text'><CreditCard className='h-7 w-7' aria-hidden /></div>
+          <div className='flex-1'><h2 className='text-lg font-semibold'>Add the cards you carry</h2><p className='mt-1 max-w-prose text-sm text-gray-600'>Pick the bank and card type, and we will show which of {h.totalOffers.toLocaleString('en-US')} live offers you can use. We never ask for your card number.</p></div>
+          <Button to='/cards'>Add a card</Button>
+        </div>
+      )}
+      {h && h.cardCount > 0 && <>
+        <QuickCompare />
+        <div className='mb-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4'>
+          <StatCard label='For your cards' value={h.myOffers} to='/offers?mine=1' />
+          <StatCard label='New this week' value={h.newCount} to='/offers?mine=1&sort=new' />
+          <StatCard label='Ending in 7 days' value={h.endingCount} to='/offers?mine=1&sort=ending' />
+          <StatCard label='Your cards' value={h.cardCount} to='/cards' />
+        </div>
+        <div className='grid gap-8 xl:grid-cols-3'>
+          <div className='space-y-8 xl:col-span-2'>
+            {h.onlyToday.length > 0 && <SectionClean title='Only on certain days, including today'><div className='grid gap-4 md:grid-cols-2'>{h.onlyToday.map(o => <OfferCard key={o._id} offer={o} />)}</div></SectionClean>}
+            <SectionClean title='Best offers you can use today' actions={<Link to='/offers?mine=1&today=1' className='flex min-h-[38px] items-center gap-1 text-sm'>See all<ArrowRight className='h-4 w-4' aria-hidden /></Link>}>
+              {h.picks.length ? <div className='grid gap-4 md:grid-cols-2'>{h.picks.map(o => <OfferCard key={o._id} offer={o} />)}</div> : <p className='panel p-5 text-sm text-gray-600'>We found no offers for your cards today. Some banks cannot be read automatically; see My cards for details.</p>}
+            </SectionClean>
           </div>
-          <div className='mt-6 text-xs text-gray-500 flex flex-wrap gap-4 items-center'>
-            <span>Host: <span className='font-mono'>{apiHost}</span></span>
-            <span>Token: {localStorage.getItem('pm_token') ? 'present' : 'missing'}</span>
-            {anyQueryError && <span className='text-red-600'>(data load error)</span>}
-            <span>Last updated: {formatTime(lastUpdatedRef.current)}</span>
-          </div>
-        </SectionClean>
-        <div className='grid lg:grid-cols-3 gap-8 mt-10'>
-          <div className='lg:col-span-2'>
-            <SectionClean
-              title='Trackers'
-              actions={
-                <Button
-                  to='/trackers/new'
-                  size='sm'
-                  variant='primary'
-                  leftIcon={<Plus size={14} />}
-                  className='shadow-sm'
-                >
-                  New Tracker
-                </Button>
-              }
-            />
-            {statsLoading && <StateBlock variant='loading' />}
-            {statsError && <StateBlock variant='error' />}
-            {!statsLoading && !statsError && trackers.length === 0 && <StateBlock variant='empty' message='No data to show.' />}
-            {!statsLoading && !statsError && trackers.length > 0 && (
-              <div className='grid sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-4'>
-                {trackers.map(t => <TrackerCard key={t.id} {...t} />)}
-              </div>
-            )}
-          </div>
-          <div>
-            <SectionClean title='Card & Bank Offers' />
-            {offersLoading && <StateBlock variant='loading' />}
-            {offersError && <StateBlock variant='error' />}
-            {!offersLoading && !offersError && flattenedOffers.length === 0 && <StateBlock variant='empty' message='No data to show.' />}
-            {!offersLoading && !offersError && flattenedOffers.length > 0 && (
-              <div className='space-y-4 mt-4'>
-                {flattenedOffers.map((o:any) => <OfferCard key={o._id || o.id} {...o} />)}
-              </div>
-            )}
+          <div className='space-y-8'>
+            <SectionClean title='Ending soon'>
+              <ul className='panel divide-y divide-gray-100'>
+                {h.ending.map(o => <li key={o._id}><button type='button' onClick={() => open(o._id)} className='flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50'><span className='min-w-0 flex-1'><span className='block truncate text-sm font-semibold'>{o.merchant}</span><span className='block truncate text-xs text-gray-600'>{o.title}</span><BankMark bank={bank(o.bankId)} name={o.bank} /></span><EndsBadge days={o.daysLeft} /></button></li>)}
+                {!h.ending.length && <li className='px-4 py-5 text-sm text-gray-600'>Nothing is ending this week.</li>}
+              </ul>
+            </SectionClean>
+            <SectionClean title='Your reminders' actions={<Link to='/reminders' className='text-sm'>See all</Link>}>
+              <ul className='panel divide-y divide-gray-100'>
+                {h.reminders.map(r => <li key={r._id}><button type='button' onClick={() => open(r.offerId._id)} className='flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50'><BellRing className='h-4 w-4 shrink-0 text-brandGreen-text' aria-hidden /><span className='min-w-0 flex-1 truncate text-sm font-semibold'>{r.offerId.merchant}</span><span className='text-xs text-gray-600'>{whenLabel(r.onDate)}</span></button></li>)}
+                {!h.reminders.length && <li className='px-4 py-5 text-sm text-gray-600'>Open any offer to set a reminder.</li>}
+              </ul>
+            </SectionClean>
           </div>
         </div>
-      </PageContainer>
-    </DashboardLayout>
+      </>}
+    </PageContainer>
   )
 }

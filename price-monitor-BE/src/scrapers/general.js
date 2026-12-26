@@ -1,20 +1,18 @@
-const axios = require('axios');
 const cheerio = require('cheerio');
+const http = require('../offers/http');
 
 // A very simple, tolerant scraper that attempts to extract product items from
 // a listing page using a few common selectors. It's intentionally defensive —
 // it may return an empty array if the page structure is unknown. Frontend can
 // still use the API; improve this scraper later for target sites.
 
-async function fetchHtml(url) {
-  const res = await axios.get(url, { timeout: 15000, headers: { 'User-Agent': 'Mozilla/5.0' } });
-  return res.data;
-}
+// Uses the guarded client, so a tracker cannot be pointed at internal addresses.
+const fetchHtml = url => http.get(url);
 
 function parsePrice(text) {
   if (!text) return null;
   // remove non-digit, non-dot, non-comma characters
-  const cleaned = text.replace(/[^0-9.,-]/g, '').replace(/,/g, '');
+  const cleaned = text.replace(/\b(?:rs|lkr)\.?/gi, '').replace(/[^0-9.,-]/g, '').replace(/,/g, '');
   const num = parseFloat(cleaned);
   return Number.isFinite(num) ? num : null;
 }

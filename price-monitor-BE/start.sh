@@ -1,9 +1,7 @@
 #!/bin/bash
-# Move to backend folder
+# Starts the API for local development.
+set -e
 cd "$(dirname "$0")"
-
-# Install dependencies
-npm install
-
-# Start the backend
+[ -f .env ] || { echo "Copy .env.example to .env and fill it in first."; exit 1; }
+[ -d node_modules ] || npm ci
 npm run dev

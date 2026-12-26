@@ -1,6 +1,4 @@
-const urlLib = require('url');
 const Category = require('../models/Category');
-const Tracker = require('../models/Tracker');
 const Product = require('../models/Product');
 const PriceHistory = require('../models/PriceHistory');
 const Alert = require('../models/Alert');
@@ -151,8 +149,12 @@ async function runForCategory(category, user) {
   try {
     scraped = await scraper.scrape(category.baseUrl, limit);
   } catch (err) {
+    await Category.updateOne({ _id: category._id }, { lastRunAt: new Date(), lastError: err.message.slice(0, 200) });
     return { category: category.label, error: err.message };
   }
+  // Links without a price cannot be tracked.
+  scraped = scraped.filter(p => p.title && p.price > 0);
+  await Category.updateOne({ _id: category._id }, { lastRunAt: new Date(), lastError: scraped.length ? '' : 'No prices were found on this page' });
 
   // apply keyword filter if provided
   if (category.keywords && category.keywords.length) {
@@ -176,11 +178,6 @@ async function runForCategory(category, user) {
 
   // If alerts, send digest to category owner (user.email)
   if (alerts.length) {
-    const lines = alerts.map(a => {
-      if (a.type === 'drop') return `• ${a.title}\n  Old: ${a.oldPrice}\n  New: ${a.newPrice}\n  Link: ${a.url}\n`;
-      return `• ${a.title}\n  Price: ${a.newPrice}\n  Link: ${a.url}\n`;
-    }).join('\n');
-
     try {
       const to = user.email || process.env.EMAIL_USER;
       await emailService.sendEmail({
@@ -200,68 +197,16 @@ async function runForCategory(category, user) {
   return { category: category.label, scraped: scraped.length, alerts: alerts.length };
 }
 
-async function runForTracker(tracker, user) {
-  const scraper = chooseScraper(tracker.baseUrl);
-  const limit = parseInt(process.env.SCRAPE_PAGE_LIMIT || '50');
-  let scraped = [];
-  try {
-    scraped = await scraper.scrape(tracker.baseUrl, limit);
-  } catch (err) {
-    return { tracker: tracker.name, error: err.message };
-  }
-  if (tracker.keywords && tracker.keywords.length) {
-    const kws = tracker.keywords.map(k => k.toLowerCase());
-    scraped = scraped.filter(p => kws.some(k => p.title.toLowerCase().includes(k)));
-  }
-  const domain = domainOf(tracker.baseUrl);
-  scraped = scraped.map(p => ({ ...p, url: p.url && !p.url.startsWith('http') ? (domain + p.url) : p.url }));
-  const alerts = [];
-  for (const p of scraped) {
-    try {
-      const alert = await upsertProduct({ category: null, tracker, user }, p);
-      if (alert) alerts.push(...(Array.isArray(alert) ? alert : [alert]));
-    } catch (err) {
-      console.error('Upsert product error', err.message);
-    }
-  }
-  if (alerts.length) {
-    const lines = alerts.map(a => {
-      if (a.type === 'drop') return `• ${a.title}\n  Old: ${a.oldPrice}\n  New: ${a.newPrice}\n  Link: ${a.url}\n`;
-      return `• ${a.title}\n  Price: ${a.newPrice}\n  Link: ${a.url}\n`;
-    }).join('\n');
-    try {
-      const to = user.email || process.env.EMAIL_USER;
-      await emailService.sendEmail({
-        to,
-        type: 'alert_digest',
-        data: {
-          label: tracker.name,
-          count: alerts.length,
-          items: alerts.map(a => ({ title: a.title, type: a.type, oldPrice: a.oldPrice, newPrice: a.newPrice })),
-          name: user.name
-        }
-      });
-    }
-    catch (err) { console.error('Email send failed', err.message); }
-  }
-  return { tracker: tracker.name, scraped: scraped.length, alerts: alerts.length };
-}
-
 async function runAllActiveScrapers() {
   const categories = await Category.find({ active: true }).populate('userId').lean();
-  const trackers = await Tracker.find({ active: true }).populate('userId').lean();
   const summary = [];
   for (const cat of categories) {
-    const user = cat.userId || {};
+    const user = cat.userId;
+    if (!user) continue; // the owner's account was deleted
     const result = await runForCategory(cat, user);
-    summary.push(result);
-  }
-  for (const tr of trackers) {
-    const user = tr.userId || {};
-    const result = await runForTracker(tr, user);
     summary.push(result);
   }
   return summary;
 }
 
-module.exports = { runForCategory, runForTracker, runAllActiveScrapers };
+module.exports = { runForCategory, runAllActiveScrapers };

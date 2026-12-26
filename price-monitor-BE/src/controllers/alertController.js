@@ -10,7 +10,7 @@ exports.list = async (req, res) => {
 
 exports.markRead = async (req, res) => {
   const id = req.params.id;
-  const alert = await Alert.findOneAndUpdate({ _id: id, userId: req.user.id }, { read: true }, { new: true });
+  const alert = await Alert.findOneAndUpdate({ _id: id, userId: req.user.id }, { read: true }, { returnDocument: 'after' });
   if (!alert) return res.status(404).json({ ok: false, error: 'Alert not found' });
   res.json({ ok: true, data: alert });
 };

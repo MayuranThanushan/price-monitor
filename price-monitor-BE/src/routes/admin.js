@@ -1,24 +1,26 @@
-const express = require('express');
-const router = express.Router();
+const router = require('express').Router();
 const auth = require('../middleware/auth');
-const ctrl = require('../controllers/adminController');
 const requireAdmin = require('../middleware/requireAdmin');
-
-// Seeding/reset route now restricted to authenticated admin only
-router.post('/users/reset', auth, requireAdmin, ctrl.resetUsers);
+const ctrl = require('../controllers/adminController');
 
 router.use(auth, requireAdmin);
-router.post('/scrape', ctrl.runScrape);        // manual full run (all users)
-router.post('/email-test', ctrl.testEmail);    // body { to }
-router.get('/email-verify', ctrl.verifyEmail); // verify transporter
-router.get('/users', ctrl.listUsers);          // list all users
-router.put('/users/:id', ctrl.updateUser);     // update user
-router.post('/users/:id/reset-password', ctrl.resetPassword); // reset user password
-router.delete('/users/:id', ctrl.deleteUser);  // delete user
-router.get('/alerts', ctrl.listAllAlerts);     // list all alerts
-router.post('/alerts/resend-latest', ctrl.resendLatestAlertEmail); // resend latest alert email
-router.get('/offers', ctrl.listAllOffers);     // list all offers
-router.get('/trackers', ctrl.listAllTrackers); // list all trackers
-router.get('/endpoints', ctrl.listEndpoints);  // list all endpoints metadata
+router.post('/users/reset', ctrl.resetUsers);
+router.post('/scrape', ctrl.runScrape);
+router.post('/email-test', ctrl.testEmail);
+router.get('/email-verify', ctrl.verifyEmail);
+router.get('/users', ctrl.listUsers);
+router.put('/users/:id', ctrl.updateUser);
+router.post('/users/:id/reset-password', ctrl.resetPassword);
+router.delete('/users/:id', ctrl.deleteUser);
+router.get('/alerts', ctrl.listAllAlerts);
+router.post('/alerts/resend-latest', ctrl.resendLatestAlertEmail);
+router.get('/offers', ctrl.listAllOffers);
+router.post('/offers', ctrl.createOffer);
+router.put('/offers/:id', ctrl.updateOffer);
+router.delete('/offers/:id', ctrl.deleteOffer);
+router.get('/bank-sources', ctrl.listBankSources);
+router.post('/bank-sources/:id/run', ctrl.runBankSource);
+router.get('/trackers', ctrl.listAllTrackers);
+router.get('/endpoints', ctrl.listEndpoints);
 
 module.exports = router;

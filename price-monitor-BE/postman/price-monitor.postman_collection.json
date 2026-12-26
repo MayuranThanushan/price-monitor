@@ -1,94 +1,983 @@
 {
   "info": {
-    "_postman_id": "b6c2c7c4-1111-4e44-aaaa-price-monitor-demo",
     "name": "Price Monitor API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Postman collection for Price Monitor backend endpoints. Uses {{baseUrl}} variable."
+    "description": "Run \"Sign in\" first; it stores the token for the other requests."
   },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "cronSecret",
+      "value": ""
+    }
+  ],
   "item": [
     {
-      "name": "Auth",
+      "name": "Account",
       "item": [
-        {"name": "Login","request": {"method": "POST","header": [{"key":"Content-Type","value":"application/json"}],"url": {"raw": "{{baseUrl}}/api/auth/login","host": ["{{baseUrl}}"],"path": ["api","auth","login"]},"body": {"mode": "raw","raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"AdminPass123!\"\n}"}}},
-        {"name": "Register (Admin Only)","request": {"method": "POST","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/auth/register","host": ["{{baseUrl}}"],"path": ["api","auth","register"]},"body": {"mode": "raw","raw": "{\n  \"name\": \"New User\",\n  \"email\": \"user@example.com\",\n  \"password\": \"UserPass123!\",\n  \"role\": \"user\"\n}"}}},
-        {"name": "Me","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/auth/me","host": ["{{baseUrl}}"],"path": ["api","auth","me"]}}},
-        {"name": "Update Self","request": {"method": "PUT","description": "Update current user's profile fields.","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/auth/update","host": ["{{baseUrl}}"],"path": ["api","auth","update"]},"body": {"mode": "raw","raw": "{\n  \"name\": \"Updated Name\",\n  \"timeZone\": \"Europe/London\",\n  \"scrapeIntervalMinutes\": 30\n}"}}},
-        {"name": "Forgot Password","request": {"method": "POST","description": "Request a temporary password emailed to the user.","header": [{"key":"Content-Type","value":"application/json"}],"url": {"raw": "{{baseUrl}}/api/auth/forgot-password","host": ["{{baseUrl}}"],"path": ["api","auth","forgot-password"]},"body": {"mode": "raw","raw": "{\n  \"email\": \"user@example.com\"\n}"}}}
+        {
+          "name": "Create a customer account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Your name\",\n  \"email\": \"you@example.com\",\n  \"password\": \"8 characters or more\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Sign in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"you@example.com\",\n  \"password\": \"your password\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('token', pm.response.json().token)"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Email a password reset link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Set a new password with a reset link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        },
+        {
+          "name": "Update profile, password or reminder settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/update",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Delete your account and all its data",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        }
       ]
     },
     {
-      "name": "Trackers",
+      "name": "Cards",
       "item": [
-        {"name": "List Trackers","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/trackers","host": ["{{baseUrl}}"],"path": ["api","trackers"]}}},
-        {"name": "Create Tracker","request": {"method": "POST","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/trackers","host": ["{{baseUrl}}"],"path": ["api","trackers"]},"body": {"mode": "raw","raw": "{\n  \"name\": \"Laptop Deals\",\n  \"baseUrl\": \"https://shop.example.com\",\n  \"categories\": [\"laptops\"],\n  \"keywords\": [\"dell\", \"thinkpad\"],\n  \"maxPrice\": 1500\n}"}}},
-        {"name": "Update Tracker","request": {"method": "PUT","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/trackers/:id","host": ["{{baseUrl}}"],"path": ["api","trackers",":id"]},"body": {"mode": "raw","raw": "{\n  \"name\": \"Laptop Deals Updated\"\n}"}}},
-        {"name": "Delete Tracker","request": {"method": "DELETE","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/trackers/:id","host": ["{{baseUrl}}"],"path": ["api","trackers",":id"]}}}
-      ]
-    },
-    {
-      "name": "Categories",
-      "item": [
-        {"name": "List Categories","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/categories","host": ["{{baseUrl}}"],"path": ["api","categories"]}}},
-        {"name": "Category Stats","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/categories/stats","host": ["{{baseUrl}}"],"path": ["api","categories","stats"]}}},
-        {"name": "Create Category","request": {"method": "POST","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/categories","host": ["{{baseUrl}}"],"path": ["api","categories"]},"body": {"mode": "raw","raw": "{\n  \"name\": \"Phones\",\n  \"baseUrl\": \"https://shop.example.com\",\n  \"categoryUrl\": \"https://shop.example.com/phones\",\n  \"keywords\": [\"android\"],\n  \"maxPrice\": 800\n}"}}},
-        {"name": "Update Category","request": {"method": "PUT","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/categories/:id","host": ["{{baseUrl}}"],"path": ["api","categories",":id"]},"body": {"mode": "raw","raw": "{\n  \"name\": \"Phones Updated\"\n}"}}},
-        {"name": "Delete Category","request": {"method": "DELETE","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/categories/:id","host": ["{{baseUrl}}"],"path": ["api","categories",":id"]}}}
-      ]
-    },
-    {
-      "name": "Products",
-      "item": [
-        {"name": "Products By Tracker","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/products/:trackerId","host": ["{{baseUrl}}"],"path": ["api","products",":trackerId"]}}},
-        {"name": "Product History","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/products/history/:productId","host": ["{{baseUrl}}"],"path": ["api","products","history",":productId"]}}},
-        {"name": "Scrape User Categories","request": {"method": "POST","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/products/scrape","host": ["{{baseUrl}}"],"path": ["api","products","scrape"]}}}
+        {
+          "name": "Banks, card levels and offer categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cards/catalog"
+          }
+        },
+        {
+          "name": "List your cards",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cards"
+          }
+        },
+        {
+          "name": "Add a card (no card number needed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cards",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bankId\": \"hnb\",\n  \"type\": \"credit\",\n  \"network\": \"visa\",\n  \"tier\": \"platinum\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Edit a card",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cards/:id",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Remove a card",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/cards/:id"
+          }
+        }
       ]
     },
     {
       "name": "Offers",
       "item": [
-        {"name": "Grouped Offers","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/offers/grouped","host": ["{{baseUrl}}"],"path": ["api","offers","grouped"]}}},
-        {"name": "List Sources","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/offers/sources","host": ["{{baseUrl}}"],"path": ["api","offers","sources"]}}},
-        {"name": "Create Source","request": {"method": "POST","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/offers/sources","host": ["{{baseUrl}}"],"path": ["api","offers","sources"]},"body": {"mode": "raw","raw": "{\n  \"bank\": \"MyBank\",\n  \"cardType\": \"both\",\n  \"urlCredit\": \"https://bank.example.com/credit\",\n  \"urlDebit\": \"https://bank.example.com/debit\"\n}"}}},
-        {"name": "Update Source","request": {"method": "PUT","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/offers/sources/:id","host": ["{{baseUrl}}"],"path": ["api","offers","sources",":id"]},"body": {"mode": "raw","raw": "{\n  \"bank\": \"MyBank Updated\"\n}"}}},
-        {"name": "Delete Source","request": {"method": "DELETE","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/offers/sources/:id","host": ["{{baseUrl}}"],"path": ["api","offers","sources",":id"]}}}
+        {
+          "name": "Search offers: mine, today, saved, bank, category, type, discount, q, sort, page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers?mine=1&today=1"
+          }
+        },
+        {
+          "name": "Home screen summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/home"
+          }
+        },
+        {
+          "name": "Find shops that have offers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/merchants"
+          }
+        },
+        {
+          "name": "Compare your cards for a shop: merchant, amount, date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/compare?merchant=Keells&amount=12000"
+          }
+        },
+        {
+          "name": "Offer days in a month",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/calendar"
+          }
+        },
+        {
+          "name": "Offers grouped by shop",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/grouped"
+          }
+        },
+        {
+          "name": "Offer details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/:id"
+          }
+        },
+        {
+          "name": "Save an offer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/offers/:id/save",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Remove a saved offer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/:id/save"
+          }
+        },
+        {
+          "name": "List pages you added",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/sources"
+          }
+        },
+        {
+          "name": "Add an offer page",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/offers/sources",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Edit an offer page",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/offers/sources/:id",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Read an offer page now",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/offers/sources/:id/run",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Remove an offer page",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/offers/sources/:id"
+          }
+        }
       ]
     },
     {
-      "name": "Alerts",
+      "name": "Reminders",
       "item": [
-        {"name": "List Alerts","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/alerts","host": ["{{baseUrl}}"],"path": ["api","alerts"]}}},
-        {"name": "Mark All Read","request": {"method": "POST","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/alerts/mark-all-read","host": ["{{baseUrl}}"],"path": ["api","alerts","mark-all-read"]}}},
-        {"name": "Mark Single Read","request": {"method": "POST","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/alerts/:id/read","host": ["{{baseUrl}}"],"path": ["api","alerts",":id","read"]}}}
+        {
+          "name": "List reminders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reminders"
+          }
+        },
+        {
+          "name": "Create a reminder: offerId, onDate, daysBefore, channels",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reminders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"offerId\": \"\",\n  \"onDate\": \"2027-01-01\",\n  \"daysBefore\": 1,\n  \"channels\": [\n    \"email\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete a reminder",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/reminders/:id"
+          }
+        },
+        {
+          "name": "Which channels are ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications"
+          }
+        },
+        {
+          "name": "Send a code to a mobile number",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications/phone",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Confirm the code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications/phone/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Remove your number",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications/phone"
+          }
+        },
+        {
+          "name": "Send yourself a test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications/test",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        }
       ]
     },
     {
-      "name": "Metrics",
+      "name": "Savings",
       "item": [
-        {"name": "Dashboard Metrics","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{userToken}}"}],"url": {"raw": "{{baseUrl}}/api/metrics/dashboard","host": ["{{baseUrl}}"],"path": ["api","metrics","dashboard"]}}}
+        {
+          "name": "Savings log and monthly totals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/savings"
+          }
+        },
+        {
+          "name": "Log a saving",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/savings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-26\",\n  \"merchant\": \"Keells\",\n  \"spent\": 12000,\n  \"saved\": 3000\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete an entry",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/savings/:id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Price trackers",
+      "item": [
+        {
+          "name": "List trackers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trackers"
+          }
+        },
+        {
+          "name": "One tracker",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/trackers/:id"
+          }
+        },
+        {
+          "name": "Create a tracker",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/trackers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Phones\",\n  \"baseUrl\": \"https://\",\n  \"maxPrice\": 50000\n}"
+            }
+          }
+        },
+        {
+          "name": "Edit a tracker",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/trackers/:id",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Delete a tracker",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/trackers/:id"
+          }
+        },
+        {
+          "name": "Same as /api/trackers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/categories"
+          }
+        },
+        {
+          "name": "Price summary for each tracker",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/categories/stats"
+          }
+        },
+        {
+          "name": "Same as /api/trackers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Same as /api/trackers/:id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/:id",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Same as /api/trackers/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/categories/:id"
+          }
+        },
+        {
+          "name": "Products in a tracker",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/:categoryId"
+          }
+        },
+        {
+          "name": "Price history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/history/:productId"
+          }
+        },
+        {
+          "name": "Refresh your trackers now",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/scrape",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Price alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/alerts"
+          }
+        },
+        {
+          "name": "Mark all alerts read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/alerts/mark-all-read",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Mark one alert read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/alerts/:id/read",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Tracker totals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/metrics/dashboard"
+          }
+        }
       ]
     },
     {
       "name": "Admin",
       "item": [
-        {"name": "List Users","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/users","host": ["{{baseUrl}}"],"path": ["api","admin","users"]}}},
-        {"name": "Delete User","request": {"method": "DELETE","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/users/:id","host": ["{{baseUrl}}"],"path": ["api","admin","users",":id"]}}},
-        {"name": "Update User","request": {"method": "PUT","description": "Admin: update any user's core fields (email, name, role, password). Exclude password if not changing.","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/users/:id","host": ["{{baseUrl}}"],"path": ["api","admin","users",":id"]},"body": {"mode": "raw","raw": "{\n  \"name\": \"Changed Name\",\n  \"email\": \"changed@example.com\",\n  \"role\": \"admin\",\n  \"password\": \"OptionalNewPass123!\"\n}"}}},
-        {"name": "Reset User Password","request": {"method": "POST","description": "Admin: generate and email a temporary password to the user.","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/users/:id/reset-password","host": ["{{baseUrl}}"],"path": ["api","admin","users",":id","reset-password"]}}},
-        {"name": "Reset & Seed Users","request": {"method": "POST","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/users/reset","host": ["{{baseUrl}}"],"path": ["api","admin","users","reset"]},"body": {"mode": "raw","raw": "{\n  \"users\": [\n    {\n      \"name\": \"Admin\",\n      \"email\": \"admin@example.com\",\n      \"password\": \"AdminPass123!\",\n      \"role\": \"admin\"\n    },\n    {\n      \"name\": \"User\",\n      \"email\": \"user@example.com\",\n      \"password\": \"UserPass123!\",\n      \"role\": \"user\"\n    }\n  ]\n}"}}},
-        {"name": "All Alerts","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/alerts","host": ["{{baseUrl}}"],"path": ["api","admin","alerts"]}}},
-        {"name": "All Offers","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/offers","host": ["{{baseUrl}}"],"path": ["api","admin","offers"]}}},
-        {"name": "All Trackers","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/trackers","host": ["{{baseUrl}}"],"path": ["api","admin","trackers"]}}},
-        {"name": "Run Scrape","request": {"method": "POST","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/scrape","host": ["{{baseUrl}}"],"path": ["api","admin","scrape"]}}},
-        {"name": "Email Test","request": {"method": "POST","header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/email-test","host": ["{{baseUrl}}"],"path": ["api","admin","email-test"]},"body": {"mode": "raw","raw": "{\n  \"to\": \"you@example.com\"\n}"}}},
-        {"name": "List Endpoints","request": {"method": "GET","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/endpoints","host": ["{{baseUrl}}"],"path": ["api","admin","endpoints"]}}}
-        ,{"name": "Email Verify","request": {"method": "GET","description": "Verify SMTP transport configuration.","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/email-verify","host": ["{{baseUrl}}"],"path": ["api","admin","email-verify"]}}}
-        ,{"name": "Resend Latest Alert Email","request": {"method": "POST","description": "Force resend of most recently created alert email.","header": [{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url": {"raw": "{{baseUrl}}/api/admin/alerts/resend-latest","host": ["{{baseUrl}}"],"path": ["api","admin","alerts","resend-latest"]}}}
+        {
+          "name": "Health of each bank source",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/bank-sources"
+          }
+        },
+        {
+          "name": "Refresh one bank",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/bank-sources/:id/run",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Refresh everything in the background",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/scrape",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Recent offers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/offers"
+          }
+        },
+        {
+          "name": "Add an offer by hand",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/offers",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Edit an offer added by hand",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/offers/:id",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Delete an offer added by hand",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/offers/:id"
+          }
+        },
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/users"
+          }
+        },
+        {
+          "name": "Edit a user",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/users/:id",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Delete a user and their data",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/users/:id"
+          }
+        },
+        {
+          "name": "Email a temporary password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/users/:id/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Delete all users (off unless ALLOW_USER_RESET=true)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/users/reset",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "All price alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/alerts"
+          }
+        },
+        {
+          "name": "Resend the latest alert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/alerts/resend-latest",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "All trackers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/trackers"
+          }
+        },
+        {
+          "name": "Send a test email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/email-test",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Check the email settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/email-verify"
+          }
+        },
+        {
+          "name": "This list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/endpoints"
+          }
+        }
+      ]
+    },
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Server and database status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "Run scrape, reminders or digest (needs CRON_SECRET)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cron/:job",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{cronSecret}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        }
       ]
     }
-  ],
-  "variable": [
-    {"key": "baseUrl", "value": "http://localhost:4000"},
-    {"key": "adminToken", "value": ""},
-    {"key": "userToken", "value": ""}
   ]
 }

@@ -1,0 +1,19 @@
+# Render: New > Blueprint, choose this repository. Use a MongoDB Atlas address for MONGODB_URI.
+services:
+  - type: web
+    name: price-monitor
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    # Reminders need a server that stays awake. The free plan sleeps: see docs/DEPLOYMENT.md.
+    plan: starter
+    envVars:
+      - { key: MONGODB_URI, sync: false }
+      - { key: APP_URL, sync: false }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: CRON_SECRET, generateValue: true }
+      - { key: EMAIL_HOST, sync: false }
+      - { key: EMAIL_PORT, value: "587" }
+      - { key: EMAIL_USER, sync: false }
+      - { key: EMAIL_PASS, sync: false }
+      - { key: EMAIL_FROM, sync: false }

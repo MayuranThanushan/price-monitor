@@ -1,40 +1,37 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { CheckCircle2, Info, XCircle } from 'lucide-react'
 
-export type ToastType = 'success' | 'error' | 'info';
-export interface Toast {
-  id: number;
-  message: string;
-  type: ToastType;
-}
+export type ToastType = 'success' | 'error' | 'info'
+interface Toast { id: number; message: string; type: ToastType }
+const ToastContext = createContext<{ showToast: (message: string, type?: ToastType) => void }>({ showToast: () => {} })
+export const useToast = () => useContext(ToastContext)
+const ICON = { success: CheckCircle2, error: XCircle, info: Info }
+let next = 0
 
-interface ToastContextType {
-  showToast: (message: string, type?: ToastType) => void;
-}
-
-const ToastContext = createContext<ToastContextType>({ showToast: () => {} });
-
-export function useToast() {
-  return useContext(ToastContext);
-}
-
-export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [toasts, setToasts] = useState<Toast[]>([]);
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([])
   const showToast = useCallback((message: string, type: ToastType = 'info') => {
-    setToasts(ts => [...ts, { id: Date.now() + Math.random(), message, type }]);
-    setTimeout(() => setToasts(ts => ts.slice(1)), 3500);
-  }, []);
+    const id = ++next
+    setToasts(ts => [...ts.slice(-2), { id, message, type }])
+    setTimeout(() => setToasts(ts => ts.filter(t => t.id !== id)), type === 'error' ? 7000 : 4000)
+  }, [])
+  const box = useRef<HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }>(null)
+  // Dialogs sit in the browser's top layer; re-showing the popover puts messages above them.
+  useEffect(() => {
+    const el = box.current
+    if (!el?.showPopover) return
+    try { el.hidePopover?.() } catch { /* already hidden */ }
+    if (toasts.length) el.showPopover()
+  }, [toasts])
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed z-[9999] top-4 right-4 flex flex-col gap-2 items-end">
-        {toasts.map(t => (
-          <div key={t.id} className={`px-4 py-2 rounded shadow text-white text-sm animate-fade-in-down ${
-            t.type === 'success' ? 'bg-green-600' : t.type === 'error' ? 'bg-red-600' : 'bg-gray-800'
-          }`}>
-            {t.message}
-          </div>
-        ))}
+      <div ref={box} aria-live='polite' {...{ popover: 'manual' }} className='pointer-events-none fixed inset-x-4 bottom-4 top-auto z-[60] m-0 w-auto flex-col items-center gap-2 border-0 bg-transparent p-0 open:flex sm:left-auto sm:items-end [&:popover-open]:flex'>
+        {toasts.map(t => { const Icon = ICON[t.type]; return (
+          <div key={t.id} className={`animate-fade-in flex max-w-sm items-center gap-2.5 rounded-md px-4 py-3 text-sm font-medium text-white shadow-lg ${t.type === 'error' ? 'bg-red-700' : 'bg-brandBlack'}`}>
+            <Icon className={`h-4 w-4 shrink-0 ${t.type === 'success' ? 'text-green-400' : ''}`} aria-hidden />{t.message}
+          </div>) })}
       </div>
     </ToastContext.Provider>
-  );
-};
+  )
+}

@@ -1,41 +1,48 @@
+require('express-async-errors');
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const helmet = require('helmet');
+const mongoose = require('mongoose');
 const requestLogger = require('./middleware/requestLogger');
-
-const authRoutes = require('./routes/auth');
-const categoryRoutes = require('./routes/categories');
-const productRoutes = require('./routes/products');
-const trackerRoutes = require('./routes/trackers');
-const offerRoutes = require('./routes/offers');
-const alertRoutes = require('./routes/alerts');
-const metricsRoutes = require('./routes/metrics');
-const adminRoutes = require('./routes/admin');
+const limits = require('./middleware/limits');
 
 const app = express();
-app.use(helmet());
-app.use(cors());
-app.use(express.json());
-app.use(morgan('dev'));
-app.use(requestLogger); // custom JSON access log to logs/access.log
+const test = process.env.NODE_ENV === 'test';
+app.disable('x-powered-by');
+// Behind one proxy (Railway, Render, Fly, nginx) this makes req.ip the visitor's address.
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? (process.env.NODE_ENV === 'production' ? 1 : 0)));
+app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:', 'https:'], 'connect-src': ["'self'", 'https:'], 'upgrade-insecure-requests': null } } }));
+const origins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+app.use(cors(origins.length ? { origin: origins } : {}));
+app.use(express.json({ limit: '100kb' }));
+if (!test) { app.use(morgan(process.env.NODE_ENV === 'production' ? 'tiny' : 'dev')); app.use(requestLogger); }
 
-// routes
-app.use('/api/auth', authRoutes);
-app.use('/api/categories', categoryRoutes);
-app.use('/api/products', productRoutes);
-app.use('/api/trackers', trackerRoutes);
-app.use('/api/offers', offerRoutes);
-app.use('/api/alerts', alertRoutes);
-app.use('/api/metrics', metricsRoutes);
-app.use('/api/admin', adminRoutes);
+app.get('/api/health', (_req, res) => {
+  const db = mongoose.connection.readyState === 1;
+  res.status(db ? 200 : 503).json({ ok: db, database: db ? 'connected' : 'disconnected', uptime: process.uptime() });
+});
+app.use('/api', limits.api);
+for (const name of ['auth', 'cards', 'offers', 'reminders', 'notifications', 'savings', 'categories', 'products', 'trackers', 'alerts', 'metrics', 'admin', 'cron']) app.use(`/api/${name}`, require(`./routes/${name}`));
+app.use('/api', (_req, res) => res.status(404).json({ ok: false, error: 'Not found' }));
 
-// health & error handler
-app.get('/api/health', (req, res) => res.json({ ok: true, uptime: process.uptime() }));
+// In the single-container build the API also serves the website.
+const web = process.env.WEB_DIR || path.join(__dirname, '..', 'public');
+if (fs.existsSync(path.join(web, 'index.html'))) {
+  app.use('/assets', express.static(path.join(web, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
+  app.use(express.static(web));
+  app.get('*', (_req, res) => res.sendFile(path.join(web, 'index.html')));
+}
 
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ ok: false, error: err.message || 'Internal Server Error' });
+app.use((err, _req, res, _next) => {
+  let status = err.status || err.statusCode || 500, message = err.message;
+  if (err.name === 'ValidationError' || err.name === 'CastError') { status = 400; message = 'Some of the details are not valid'; }
+  if (err.code === 11000) { status = 409; message = 'That already exists'; }
+  if (err.type === 'entity.parse.failed') message = 'The request is not valid JSON';
+  if (status >= 500) { if (!err.status) message = 'Something went wrong on the server'; console.error(err); }
+  res.status(status).json({ ok: false, error: message });
 });
 
 module.exports = app;

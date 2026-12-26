@@ -1,103 +1,91 @@
-# Price Monitor Frontend
+# Price Monitor
 
-A modern React + Vite + TypeScript frontend for the Price Monitor platform. Track product prices, manage alerts, and monitor card/bank offers with a clean dashboard UI.
+Finds the best bank card offer for the cards you carry in Sri Lanka, tells you the best day to use it, and reminds you. It also tracks product prices on shop pages.
 
-## Price Monitor System
+MongoDB, Express, React and Node.js.
 
-Price Monitor is a full-stack web application designed to help users track product prices, receive timely alerts on price drops, and monitor special card or bank offers—all in one unified dashboard. It is ideal for deal hunters, e-commerce enthusiasts, and administrators who want to automate price monitoring and alerting for themselves or their user base.
+## What it does
 
-## What is Price Monitor?
+**Card offers**
 
-Price Monitor consists of a backend API (Node.js/Express/MongoDB) and a modern frontend (React/Vite/TypeScript). The system continuously scrapes product prices from configured sources, stores historical price data, and notifies users via email when their tracked products hit target prices or when new offers are available. Admins can manage users, seed/reset data, and view system metrics.
+- Reads offers from 8 banks every morning (list below).
+- **Best card:** pick a shop and a bill amount. Every card you carry is ranked by what it saves, after minimum bills and caps, with the best day for each.
+- **Calendar:** offers that only run on certain days, and the last day of offers.
+- **Reminders** by email, SMS or WhatsApp, on the day or up to a week before. Any offer can also be added to a phone calendar.
+- **Email summary** of new offers for your cards, daily or on Mondays.
+- **Savings log** with a monthly chart.
+- Search, filters, saved offers and sharing.
 
-## Why Use Price Monitor?
+**Shop prices**
 
-- **Automated Price Tracking:** No more manual checking—get notified instantly when a product drops in price or matches your criteria.
-- **Centralized Offer Aggregation:** See all relevant card and bank offers in one place, making it easy to maximize savings.
-- **Historical Price Insights:** Visualize price trends over time to make smarter buying decisions.
-- **Custom Alerts:** Set your own price thresholds and receive professional, actionable email notifications.
-- **Admin Controls:** Manage users, reset passwords, seed demo data, and monitor system health from a secure admin dashboard.
-- **Open Source & Extensible:** Built with modern, maintainable technologies—easy to self-host, extend, or integrate with other tools.
+- Track a shop page by keyword and target price, with price history and drop alerts.
 
-## Example Use Cases
+**Admins**
 
-- **Personal Deal Tracking:** Users add products they want to monitor and get notified when prices drop or offers appear.
-- **E-commerce Analytics:** Admins or power users analyze price history and trends for competitive intelligence.
-- **Community Alerts:** Run a public or private instance to provide deal alerts to a group, club, or organization.
+- Status of every bank, refresh on demand, add offers by hand, manage users, API list.
 
----
+Card numbers are never asked for or stored: only the bank, type, logo and level.
 
-## Features
+## Banks
 
-## Tech Stack
-- React 18, Vite, TypeScript
-- Zustand (state), React Query (data fetching)
-- Tailwind CSS, Lucide Icons
-- Axios (API client)
+| Read automatically | Not automatic, and why |
+| --- | --- |
+| Commercial Bank | Sampath: needs a browser challenge, and its feed returns nothing |
+| Hatton National Bank | DFCC: offers are drawn in the browser |
+| Bank of Ceylon | Pan Asia, Union, Cargills: the sites refuse automated visitors |
+| People's Bank | NSB: no card offer page found |
+| Nations Trust Bank and American Express | |
+| NDB, Seylan, Amana | |
 
-## Getting Started
+People can still add cards from the banks on the right. An admin can publish their offers by hand in **Bank sources**, and they are compared like any other.
 
-### Prerequisites
-- Node.js 18+
-- Backend API (see `/price-monitor-BE`)
+Offers are read from free text, so a detail can be wrong. The app links each offer to the bank's page and asks people to check the terms before they pay.
 
-### Installation
+## Run it
+
+You need Node.js 22 or later, and MongoDB.
+
 ```bash
+# API, on http://localhost:4000
+cd price-monitor-BE
+npm ci
+cp .env.example .env        # set MONGODB_URI
+npm run set-jwt-secret      # writes JWT_SECRET to .env
+npm run create-admin -- you@example.com "a long password" "Your name"
+npm run dev
+
+# Website, on http://localhost:5173 (second terminal)
 cd price-monitor-FE
-npm install
-```
-
-### Environment Variables
-Create a `.env` file:
-```
-VITE_API_BASE_URL=http://localhost:4000
-```
-For production, set `VITE_API_BASE_URL` to your deployed backend (e.g. Railway):
-```
-VITE_API_BASE_URL=https://pricemonitor-production.up.railway.app
-```
-
-### Running Locally
-```bash
+npm ci
+cp .env.example .env
 npm run dev
 ```
 
-### Building for Production
+An empty database is filled on first start. That takes about five minutes.
+
+With Docker, both parts and MongoDB run from one command:
+
 ```bash
-npm run build
-npm run preview
+cp .env.example .env        # set JWT_SECRET to 32 characters or more
+docker compose up -d --build   # http://localhost:4000
 ```
 
-### Deployment
-- Deploy to Vercel or Netlify.
-- Set `VITE_API_BASE_URL` in your project’s environment variables to point to your backend API root (do not include `/api`).
+## Coming from version 1
 
-### Switching Backend Hosts
-- At runtime, you can override the API host for testing:
-	```js
-	localStorage.setItem('pm_api_host', 'http://localhost:4000');
-	location.reload();
-	```
-- Remove override:
-	```js
-	localStorage.removeItem('pm_api_host');
-	location.reload();
-	```
+Back up first, then run the migration. It deletes nothing and can be run twice.
 
-## Project Structure
-```
-price-monitor-FE/
-	src/
-		api/           # API clients
-		assets/        # Images, static assets
-		components/    # UI components
-		context/       # Zustand stores
-		hooks/         # Custom hooks
-		pages/         # Route pages
-		utils/         # Helpers, constants
-		...
+```bash
+mongodump --uri "$MONGODB_URI"
+cd price-monitor-BE && npm run migrate
 ```
 
-## API Reference
-- See `/src/pages/docs/ApiDocs.tsx` for in-app API documentation.
-- Postman collection available in the backend repo.
+People need to add their cards again, because version 1 stored them as free text.
+
+## Documentation
+
+- [Hosting](docs/DEPLOYMENT.md): Docker, Render, Railway, or Vercel with a separate API
+- [Reminders](docs/NOTIFICATIONS.md): setting up email, SMS and WhatsApp
+- [Bank sources](docs/BANK_SOURCES.md): how reading works, and how to add a bank
+- [Architecture](docs/ARCHITECTURE.md)
+- [API](price-monitor-BE/README.md) and [website](price-monitor-FE/README.md)
+- [Behance package](docs/behance/README.md)

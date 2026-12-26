@@ -1,148 +1,39 @@
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import DashboardLayout from '../../components/layout/DashboardLayout';
-import PageContainer from '../../components/ui/PageContainer';
-import SectionClean from '../../components/ui/SectionClean';
-import StateBlock from '../../components/ui/StateBlock';
-import api from '../../api/axiosClient';
-import { adminResetUserPassword, adminUpdateUser } from '../../api/authAPI';
-import Button from '../../components/ui/Button';
-import TextField from '../../components/forms/TextField';
-import { Pencil, Key, Loader2 } from 'lucide-react';
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Key, Pencil, Trash2 } from 'lucide-react'
+import { admin, type AdminUser } from '../../api'
+import { useAction } from '../../hooks/useData'
+import { useAuthStore } from '../../context/AuthStore'
+import PageContainer from '../../components/ui/PageContainer'
+import Dialog from '../../components/ui/Dialog'
+import Button from '../../components/ui/Button'
+import { Field } from '../../components/ui/Bits'
+import { ErrorState, Skeleton } from '../../components/ui/StateBlock'
 
-interface UserItem { _id: string; name?: string; email: string; role: string; createdAt: string; }
+function EditUser({ user, self, onClose }: { user: AdminUser; self: boolean; onClose: () => void }) {
+  const [f, setF] = useState({ name: user.name || '', email: user.email, role: user.role })
+  const save = useAction((p: typeof f) => admin.updateUser(user._id, p), { done: 'User saved', refresh: ['admin-users'], after: onClose })
+  return <Dialog title='Edit user' onClose={onClose}><form className='space-y-4' onSubmit={e => { e.preventDefault(); save.mutate(f) }}>
+    <Field label='Name'><input className='field' value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
+    <Field label='Email'><input type='email' required className='field' value={f.email} onChange={e => setF({ ...f, email: e.target.value })} /></Field>
+    <Field label='Role' hint={self ? 'You cannot change your own role.' : undefined}><select disabled={self} className='field' value={f.role} onChange={e => setF({ ...f, role: e.target.value as 'user' })}><option value='user'>Customer</option><option value='admin'>Admin</option></select></Field>
+    <Button type='submit' className='w-full' loading={save.isLoading}>Save</Button></form></Dialog>
+}
 
-export default function UserManagement(){
-  const qc = useQueryClient();
-  const { data, isLoading, isError } = useQuery(['admin-users'], async () => {
-    const res = await api.get('/api/admin/users');
-    return res.data;
-  });
-  const users: UserItem[] = data?.data || [];
-  const [editing, setEditing] = useState<UserItem|undefined>(undefined);
-  const [form, setForm] = useState({ name: '', email: '', role: 'user', password: '' });
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState('');
-  const [resettingId, setResettingId] = useState<string|undefined>();
-
-  const startEdit = (u:UserItem) => {
-    setEditing(u);
-    setForm({ name: u.name || '', email: u.email, role: u.role, password: '' });
-    setErr('');
-  };
-
-  const mutationUpdate = useMutation(({ id, payload }:{ id:string; payload:any }) => adminUpdateUser(id, payload), {
-    onSuccess: () => { setEditing(undefined); qc.invalidateQueries(['admin-users']); }
-  });
-
-  const mutationReset = useMutation((id:string) => adminResetUserPassword(id), {
-    onSettled: () => { setResettingId(undefined); qc.invalidateQueries(['admin-users']); }
-  });
-
-  const saveEdit = async (e:any) => {
-    e.preventDefault();
-    if (!editing) return;
-    setSaving(true); setErr('');
-    try {
-      await mutationUpdate.mutateAsync({ id: editing._id, payload: { name: form.name, email: form.email, role: form.role, password: form.password || undefined } });
-    } catch (e:any) {
-      setErr(e.response?.data?.error || 'Update failed');
-    } finally { setSaving(false); }
-  };
-
-  const triggerReset = async (id:string) => {
-    setResettingId(id);
-    try { await mutationReset.mutateAsync(id); } catch (_) { /* ignore */ }
-  };
-
-  const EditModal = () => (
-    <div className='fixed inset-0 z-30 flex items-center justify-center bg-black/30'>
-      <form onSubmit={saveEdit} className='w-full max-w-md rounded-lg bg-white p-6 shadow'>
-        <h2 className='text-lg font-semibold mb-4'>Edit User</h2>
-        <div className='space-y-4'>
-          <TextField id='name' name='name' label='Name' value={form.name} onChange={e=>setForm({ ...form, name: e.target.value })} />
-          <TextField id='email' name='email' label='Email' type='email' value={form.email} onChange={e=>setForm({ ...form, email: e.target.value })} />
-          <div>
-            <label className='block text-xs font-medium text-gray-700 mb-1'>Role</label>
-            <select value={form.role} onChange={e=>setForm({ ...form, role: e.target.value })} className='w-full rounded border border-gray-300 px-3 py-2 text-sm'>
-              <option value='user'>user</option>
-              <option value='admin'>admin</option>
-            </select>
-          </div>
-          <TextField id='password' name='password' label='New Password (optional)' type='password' value={form.password} onChange={e=>setForm({ ...form, password: e.target.value })} />
-          {err && <div className='text-xs text-red-600'>{err}</div>}
-        </div>
-        <div className='mt-6 flex gap-2'>
-          <Button type='submit' variant='primary' size='sm' disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
-          <Button type='button' variant='secondary' size='sm' onClick={()=>setEditing(undefined)}>Cancel</Button>
-        </div>
-      </form>
-    </div>
-  );
-
+export default function UserManagement() {
+  const { data, isLoading, isError, error, refetch } = useQuery(['admin-users'], admin.users), me = useAuthStore(s => s.user)
+  const [editing, setEditing] = useState<AdminUser | null>(null), [ask, setAsk] = useState<{ user: AdminUser; act: 'reset' | 'delete' } | null>(null)
+  const reset = useAction((id: string) => admin.resetPassword(id), { done: 'Temporary password emailed', after: () => setAsk(null) }), remove = useAction((id: string) => admin.deleteUser(id), { done: 'User deleted', refresh: ['admin-users'], after: () => setAsk(null) })
   return (
-    <DashboardLayout>
-      <PageContainer>
-        <SectionClean
-          title='User Management'
-          description='All registered users (admin only view).'
-          className='mt-10'
-        />
-        <SectionClean className='mt-10'>
-          {isLoading && <StateBlock variant='loading' />}
-          {isError && <StateBlock variant='error' />}
-          {!isLoading && !isError && users.length === 0 && (
-            <StateBlock variant='empty' message='No users yet.' />
-          )}
-          {!isLoading && !isError && users.length > 0 && (
-            <div className='overflow-x-auto rounded-lg border border-gray-200 bg-white p-6'>
-              <table className='w-full text-sm'>
-                <thead className='bg-gray-50 text-xs uppercase text-gray-600'>
-                  <tr>
-                    <th className='px-4 py-2 text-left'>Name</th>
-                    <th className='px-4 py-2 text-left'>Email</th>
-                    <th className='px-4 py-2 text-left'>Role</th>
-                    <th className='px-4 py-2 text-left'>Joined</th>
-                    <th className='px-4 py-2 text-left'>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map(u => (
-                    <tr key={u._id} className='border-t border-gray-100'>
-                      <td className='px-4 py-2'>{u.name || '—'}</td>
-                      <td className='px-4 py-2 font-mono text-xs'>{u.email}</td>
-                      <td className='px-4 py-2'>
-                        <span className={`px-2 py-1 rounded text-xs font-medium ${u.role==='admin'?'bg-purple-100 text-purple-700':'bg-gray-100 text-gray-600'}`}>{u.role}</span>
-                      </td>
-                      <td className='px-4 py-2 text-xs text-gray-500'>{new Date(u.createdAt).toLocaleDateString()}</td>
-                      <td className='px-4 py-2 space-x-2'>
-                        <Button
-                          variant='secondary'
-                          aria-label='Edit user'
-                          title='Edit user'
-                          onClick={()=>startEdit(u)}
-                        >
-                          <Pencil className='h-4 w-4' />
-                        </Button>
-                        <Button
-                          variant='outline'
-                          aria-label='Reset password'
-                          title='Reset password'
-                          disabled={resettingId===u._id}
-                          onClick={()=>triggerReset(u._id)}
-                        >
-                          {resettingId===u._id ? <Loader2 className='h-4 w-4 animate-spin' /> : <Key className='h-4 w-4' />}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </SectionClean>
-        {editing && <EditModal />}
-      </PageContainer>
-    </DashboardLayout>
-  );
+    <PageContainer title='Users'>
+      {isLoading && <Skeleton />}
+      {isError && <ErrorState error={error} retry={refetch} />}
+      {data && <div className='panel overflow-x-auto'><table className='w-full text-left text-sm'>
+        <thead className='border-b border-gray-200 text-xs text-gray-600'><tr>{['Name', 'Email', 'Role', 'Joined'].map(h => <th key={h} scope='col' className='px-4 py-3 font-semibold'>{h}</th>)}<th scope='col'><span className='sr-only'>Actions</span></th></tr></thead>
+        <tbody className='divide-y divide-gray-100'>{data.map(u => <tr key={u._id}><td className='px-4 py-2 font-medium'>{u.name || 'No name'}</td><td className='px-4 py-2'>{u.email}</td><td className='px-4 py-2'>{u.role === 'admin' ? 'Admin' : 'Customer'}</td><td className='whitespace-nowrap px-4 py-2 text-gray-700'>{new Date(u.createdAt).toLocaleDateString('en-GB')}</td>
+          <td className='whitespace-nowrap px-2 text-right'><Button variant='icon' aria-label={`Edit ${u.email}`} onClick={() => setEditing(u)}><Pencil className='h-4 w-4' /></Button><Button variant='icon' aria-label={`Reset password for ${u.email}`} onClick={() => setAsk({ user: u, act: 'reset' })}><Key className='h-4 w-4' /></Button>{u._id !== me?.id && <Button variant='icon' aria-label={`Delete ${u.email}`} onClick={() => setAsk({ user: u, act: 'delete' })}><Trash2 className='h-4 w-4' /></Button>}</td></tr>)}</tbody></table></div>}
+      {editing && <EditUser user={editing} self={editing._id === me?.id} onClose={() => setEditing(null)} />}
+      {ask && <Dialog title={ask.act === 'reset' ? 'Reset this password?' : 'Delete this user?'} onClose={() => setAsk(null)}><p className='text-sm text-gray-700'>{ask.act === 'reset' ? `A temporary password will be emailed to ${ask.user.email}, and they will be signed out.` : `${ask.user.email} and all their cards, reminders and trackers will be deleted. This cannot be undone.`}</p><div className='mt-5 flex justify-end gap-2'><Button variant='outline' onClick={() => setAsk(null)}>Cancel</Button><Button variant={ask.act === 'delete' ? 'danger' : 'primary'} loading={reset.isLoading || remove.isLoading} onClick={() => (ask.act === 'reset' ? reset : remove).mutate(ask.user._id)}>{ask.act === 'reset' ? 'Email new password' : 'Delete user'}</Button></div></Dialog>}
+    </PageContainer>
+  )
 }

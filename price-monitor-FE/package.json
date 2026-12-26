@@ -1,10 +1,11 @@
 {
   "name": "price-monitor-fe",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -13,19 +14,21 @@
     "lucide-react": "^0.428.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.14.1",
+    "react-router-dom": "^7.18.8",
     "recharts": "^2.4.0",
     "zustand": "^4.4.0"
   },
   "devDependencies": {
     "@types/react": "^18.2.37",
     "@types/react-dom": "^18.2.11",
-    "@vitejs/plugin-react": "^4.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "autoprefixer": "^10.4.14",
-    "nodemon": "^2.0.22",
     "postcss": "^8.4.21",
     "tailwindcss": "^3.3.2",
     "typescript": "^5.5.0",
-    "vite": "^5.1.0"
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
