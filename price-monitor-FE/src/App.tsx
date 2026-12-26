@@ -1,12 +1,14 @@
 import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import DashboardLayout from './components/layout/DashboardLayout'
+import AppLayout from './components/layout/AppLayout'
 import ProtectedRoute from './components/routing/ProtectedRoute'
 import AdminRoute from './components/routing/AdminRoute'
-import Login from './pages/auth/Login'
 import Dashboard from './pages/dashboard/Dashboard'
 import { useAuthStore } from './context/AuthStore'
 
+const Landing = lazy(() => import('./pages/landing/Landing'))
+const Welcome = lazy(() => import('./pages/welcome/Welcome'))
+const Login = lazy(() => import('./pages/auth/Login'))
 const Register = lazy(() => import('./pages/auth/Register'))
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'))
 const Offers = lazy(() => import('./pages/offers/Offers'))
@@ -33,10 +35,11 @@ export default function App() {
         <Route path='/login' element={<Login />} />
         <Route path='/register' element={<Register />} />
         <Route path='/reset-password' element={<ResetPassword />} />
-        <Route path='/' element={<Navigate to='/dashboard' replace />} />
+        <Route path='/' element={token ? <Navigate to='/dashboard' replace /> : <Landing />} />
         <Route element={<ProtectedRoute token={token} />}>
-          <Route element={<DashboardLayout />}>
+          <Route element={<AppLayout />}>
             <Route path='/dashboard' element={<Dashboard />} />
+            <Route path='/welcome' element={<Welcome />} />
             <Route path='/offers' element={<Offers />} />
             <Route path='/compare' element={<Compare />} />
             <Route path='/calendar' element={<Calendar />} />

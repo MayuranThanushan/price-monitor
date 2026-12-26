@@ -1,0 +1,14 @@
+{
+  "name": "price-monitor",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Best bank card offer for every shop in Sri Lanka",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "npm --prefix price-monitor-BE start",
+    "make-admin": "npm --prefix price-monitor-BE run create-admin --",
+    "refresh": "npm --prefix price-monitor-BE run scrape",
+    "test": "npm --prefix price-monitor-BE test"
+  },
+  "engines": { "node": ">=22" }
+}

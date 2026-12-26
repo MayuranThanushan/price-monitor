@@ -2,6 +2,7 @@
 // says the channel is not set up instead of pretending to send.
 const axios = require('axios');
 const email = require('../services/emailService');
+const push = require('./push');
 
 const env = k => (process.env[k] || '').trim();
 const has = (...keys) => keys.every(k => env(k));
@@ -43,6 +44,7 @@ const pick = (providers, chosen) => (chosen ? [providers[chosen]] : Object.value
 
 const channels = {
   email: { ready: () => email.isConfigured(), send: (user, msg) => email.sendEmail({ to: user.email, ...msg.email }) },
+  push: { ready: () => true, send: (user, msg) => push.send(user, msg.push || { title: 'Price Monitor', body: msg.text }) },
   sms: { ready: () => !!pick(smsProviders, env('SMS_PROVIDER')), send: (user, msg) => pick(smsProviders, env('SMS_PROVIDER')).send(user.phone, msg.text) },
   whatsapp: { ready: () => !!pick(whatsappProviders, env('WHATSAPP_PROVIDER')), send: (user, msg) => pick(whatsappProviders, env('WHATSAPP_PROVIDER')).send(user.phone, msg.text) }
 };
@@ -54,7 +56,7 @@ async function deliver(user, wanted, msg) {
   return Promise.all([...new Set(wanted)].map(async channel => {
     const c = channels[channel];
     if (!c?.ready()) return { channel, ok: false, error: 'This channel is not set up on the server' };
-    if (channel !== 'email' && !(user.phone && user.phoneVerified)) return { channel, ok: false, error: 'Phone number is not verified' };
+    if (['sms', 'whatsapp'].includes(channel) && !(user.phone && user.phoneVerified)) return { channel, ok: false, error: 'Phone number is not verified' };
     try { await c.send(user, msg); return { channel, ok: true }; } catch (e) { return { channel, ok: false, error: String(e.message).slice(0, 200) }; }
   }));
 }

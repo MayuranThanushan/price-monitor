@@ -3,6 +3,8 @@ const Product = require('../models/Product');
 const PriceHistory = require('../models/PriceHistory');
 const Alert = require('../models/Alert');
 const emailService = require('./emailService');
+const User = require('../models/User');
+const { deliver } = require('../notify/channels');
 
 let general = null;
 try {
@@ -176,6 +178,13 @@ async function runForCategory(category, user) {
     }
   }
 
+  if (alerts.length) {
+    const owner = await User.findById(user._id || user.id);
+    if (owner?.push.length && owner.notify.channels.includes('push')) {
+      const a = alerts[0];
+      await deliver(owner, ['push'], { push: { title: a.type === 'drop' ? `Price drop: ${a.title}` : `At your target: ${a.title}`, body: `Now Rs. ${Number(a.newPrice).toLocaleString('en-US')}${alerts.length > 1 ? `, and ${alerts.length - 1} more in ${category.label}` : ''}`, url: '/alerts' } });
+    }
+  }
   // If alerts, send digest to category owner (user.email)
   if (alerts.length) {
     try {

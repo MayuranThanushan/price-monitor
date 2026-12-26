@@ -10,6 +10,7 @@ exports.catalog = async (_req, res) => {
   res.json({ ok: true, data: { banks: BANKS.map(({ source, ...b }) => ({ ...b, automatic: !!source, offers: n[b.id] || 0 })), tiers: TIERS, categories: CATEGORY_LABELS } });
 };
 
+exports.readCard = readCard;
 function readCard(body) {
   const b = bank(str(body.bankId, 40));
   need(b, 'Choose a bank from the list');

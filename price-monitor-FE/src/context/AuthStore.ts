@@ -18,6 +18,7 @@ export const useAuthStore = create<AuthState>(set => ({
   clearAuth: () => {
     localStorage.removeItem('pm_token')
     localStorage.removeItem('pm_user')
+    navigator.serviceWorker?.controller?.postMessage('forget')
     set({ token: null, user: null })
   }
 }))

@@ -8,6 +8,7 @@ const make = (minutes, limit, message) => rateLimit({
 
 module.exports = {
   api: make(15, 1500, 'Too many requests. Wait a few minutes and try again.'),
+  visitor: make(15, 200, 'Too many requests. Wait a few minutes and try again.'),
   auth: make(15, 20, 'Too many attempts. Wait 15 minutes and try again.'),
   send: make(60, 10, 'Too many messages requested. Try again in an hour.')
 };

@@ -1,5 +1,10 @@
 import axios from 'axios'
+import { create } from 'zustand'
 import { useAuthStore } from '../context/AuthStore'
+
+// True while answers come from the copy kept on this device.
+export const useNet = create<{ offline: boolean }>(() => ({ offline: false }))
+const setOffline = (offline: boolean) => { if (useNet.getState().offline !== offline) useNet.setState({ offline }) }
 
 // Vite only fills in values written exactly as import.meta.env.NAME.
 // With no address set, the API is expected on the same host as the website.
@@ -20,7 +25,8 @@ api.interceptors.request.use(cfg => {
   return cfg
 })
 
-api.interceptors.response.use(r => r, err => {
+api.interceptors.response.use(r => { setOffline(!!r.headers['x-from-cache']); return r }, err => {
+  if (!err.response && err.code !== 'ERR_CANCELED') setOffline(true)
   // An ended session goes back to sign-in instead of leaving broken pages behind.
   if (err.response?.status === 401 && useAuthStore.getState().token) useAuthStore.getState().clearAuth()
   return Promise.reject(err)

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BellRing, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import type { Reminder } from '../../types'
 import { reminders } from '../../api'
 import { useAction, useCatalog } from '../../hooks/useData'
@@ -9,7 +9,7 @@ import Button from '../../components/ui/Button'
 import { BankMark } from '../../components/ui/Bits'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/StateBlock'
 import { useOpenOffer } from '../../components/offers/OfferCard'
-import { CHANNEL, whenLabel } from '../../utils/format'
+import { CHANNEL, monthName, whenLabel } from '../../utils/format'
 
 const at = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Colombo', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 
@@ -24,17 +24,17 @@ export default function RemindersPage() {
   const { data, isLoading, isError, error, refetch } = useQuery(['reminders'], reminders.list), { bank } = useCatalog(), open = useOpenOffer()
   const remove = useAction((id: string) => reminders.remove(id), { done: 'Reminder deleted', refresh: ['reminders', 'home', 'calendar', 'offer'] })
   const next = (data || []).filter(r => r.status === 'pending' || r.status === 'sending').reverse(), past = (data || []).filter(r => !next.includes(r))
-  const list = (rows: Reminder[]) => <ul className='panel divide-y divide-gray-100'>{rows.map(r => (
+  const list = (rows: Reminder[]) => <ul className='panel divide-y divide-line'>{rows.map(r => (
     <li key={r._id} className='flex items-center gap-3 p-4'>
-      <div className='w-24 shrink-0 text-sm font-bold'>{whenLabel(r.onDate)}</div>
-      <button type='button' onClick={() => open(r.offerId._id)} className='min-w-0 flex-1 text-left'><span className='block truncate font-semibold hover:text-brandGreen-text'>{r.offerId.merchant}</span><span className='block truncate text-sm text-gray-600'>{r.offerId.title}</span><BankMark bank={bank(r.offerId.bankId)} name={r.offerId.bank} /><span className={`block text-xs ${r.status === 'failed' || r.status === 'missed' ? 'text-red-700' : 'text-gray-600'}`}>{outcome(r)}</span></button>
+      <div className='w-16 shrink-0 text-center'><span className='block text-2xl font-extrabold leading-none tracking-tight'>{+r.onDate.slice(8)}</span><span className='mt-1 block text-xs font-semibold text-muted'>{/^To/.test(whenLabel(r.onDate)) ? whenLabel(r.onDate) : monthName(r.onDate.slice(0, 7)).slice(0, 3)}</span></div>
+      <button type='button' onClick={() => open(r.offerId._id)} className='min-w-0 flex-1 text-left'><span className='block truncate font-semibold hover:underline'>{r.offerId.merchant}</span><span className='block truncate text-sm text-muted'>{r.offerId.title}</span><BankMark bank={bank(r.offerId.bankId)} name={r.offerId.bank} /><span className={`block text-xs ${r.status === 'failed' || r.status === 'missed' ? 'text-bad' : 'text-muted'}`}>{outcome(r)}</span></button>
       <Button variant='icon' aria-label={`Delete reminder for ${r.offerId.merchant}`} onClick={() => remove.mutate(r._id)}><Trash2 className='h-4 w-4' /></Button>
     </li>))}</ul>
   return (
-    <PageContainer title='Reminders' actions={<Button variant='outline' size='sm' to='/settings'>Reminder settings</Button>}>
+    <PageContainer section='plan' title='Plan' description='The offers you asked us to remind you about.' actions={<Button variant='outline' to='/settings#reminders'>Reminder settings</Button>}>
       {isLoading && <Skeleton />}
       {isError && <ErrorState error={error} retry={refetch} />}
-      {data && !data.length && <EmptyState icon={<BellRing className='h-6 w-6' />} title='No reminders yet' action={<Button to='/offers?mine=1'>Browse my offers</Button>}>Open an offer and choose the day you plan to use it.</EmptyState>}
+      {data && !data.length && <EmptyState title='No reminders yet' action={<Button to='/offers?mine=1'>Browse my offers</Button>}>Open an offer and choose the day you plan to use it.</EmptyState>}
       {next.length > 0 && <SectionClean title='Coming up'>{list(next)}</SectionClean>}
       {past.length > 0 && <SectionClean title='Past' className='mt-8'>{list(past)}</SectionClean>}
     </PageContainer>

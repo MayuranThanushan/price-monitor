@@ -25,14 +25,15 @@ app.get('/api/health', (_req, res) => {
   res.status(db ? 200 : 503).json({ ok: db, database: db ? 'connected' : 'disconnected', uptime: process.uptime() });
 });
 app.use('/api', limits.api);
-for (const name of ['auth', 'cards', 'offers', 'reminders', 'notifications', 'savings', 'categories', 'products', 'trackers', 'alerts', 'metrics', 'admin', 'cron']) app.use(`/api/${name}`, require(`./routes/${name}`));
+for (const name of ['auth', 'public', 'cards', 'shops', 'offers', 'reminders', 'notifications', 'savings', 'categories', 'products', 'trackers', 'alerts', 'metrics', 'admin', 'cron']) app.use(`/api/${name}`, require(`./routes/${name}`));
 app.use('/api', (_req, res) => res.status(404).json({ ok: false, error: 'Not found' }));
 
 // In the single-container build the API also serves the website.
 const web = process.env.WEB_DIR || path.join(__dirname, '..', 'public');
-if (fs.existsSync(path.join(web, 'index.html'))) {
+app.hasWebsite = fs.existsSync(path.join(web, 'index.html'));
+if (app.hasWebsite) {
   app.use('/assets', express.static(path.join(web, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
-  app.use(express.static(web));
+  app.use(express.static(web, { setHeaders: (res, file) => { if (/(sw\.js|index\.html)$/.test(file)) res.set('Cache-Control', 'no-cache'); } }));
   app.get('*', (_req, res) => res.sendFile(path.join(web, 'index.html')));
 }
 

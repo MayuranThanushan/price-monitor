@@ -19,10 +19,10 @@ export default function ResetPassword() {
     <AuthLayout title='Choose a new password' intro='You will be signed out everywhere else.'>
       <form onSubmit={submit} className='space-y-5'>
         <Field label='New password' hint='8 characters or more.'><input type='password' required minLength={8} autoComplete='new-password' className='field' value={password} onChange={e => setPassword(e.target.value)} /></Field>
-        {err && <p role='alert' className='text-sm text-red-700'>{err}</p>}
+        {err && <p role='alert' className='text-sm text-bad'>{err}</p>}
         <Button type='submit' disabled={!token} loading={busy} className='w-full'>Save password</Button>
       </form>
-      <p className='mt-6 text-sm'><Link to='/login'>Back to sign in</Link></p>
+      <p className='mt-6 text-sm'><Link to='/login' className='link'>Back to sign in</Link></p>
     </AuthLayout>
   )
 }

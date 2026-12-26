@@ -1,12 +1,17 @@
+const c = name => `rgb(var(--${name}) / <alpha-value>)`
 module.exports = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // Every colour is a role, so light and dark share the same classes. Values are in index.css.
       colors: {
-        // `text` is the same green a step darker, so small text and white-on-green stay readable.
-        brandGreen: { DEFAULT: '#16a34a', text: '#15803d', dark: '#166534' },
-        brandBlack: '#0e0e0e'
-      }
+        page: c('page'), surface: c('surface'), sunk: c('sunk'), ink: c('ink'), muted: c('muted'), line: c('line'),
+        accent: c('accent'), fill: c('fill'), soft: c('soft'), warn: c('warn'), warnsoft: c('warnsoft'), bad: c('bad'), badsoft: c('badsoft'),
+        night: '#0e0e0e', leaf: '#22c55e'
+      },
+      fontFamily: { sans: ['"Montserrat Variable"', 'system-ui', 'Helvetica', 'Arial', 'sans-serif'] },
+      borderRadius: { panel: '18px', tile: '12px' },
+      screens: { xs: '420px' }
     }
   },
   plugins: []

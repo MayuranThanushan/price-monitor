@@ -2,21 +2,25 @@ const Offer = require('../models/Offer');
 const OfferSource = require('../models/OfferSource');
 const SavedOffer = require('../models/SavedOffer');
 const Reminder = require('../models/Reminder');
-const { evaluate, compareCards } = require('../offers/engine');
+const Saving = require('../models/Saving');
+const { evaluate, compareCards, dayPlan } = require('../offers/engine');
 const { visible } = require('../notify/jobs');
 const service = require('../offers/service');
 const { assertPublicUrl } = require('../offers/http');
 const { bank: bankOf } = require('../offers/banks');
-const { merchantKey } = require('../offers/parse');
+const { merchantKey, shopName } = require('../offers/parse');
 const { today, addDays, isIsoDate, validMonth } = require('../offers/dates');
 const { validOn } = require('../offers/engine');
+const logos = require('../offers/logos');
 const { need, isId, str, amount: num, escapeRe } = require('../utils/http');
 
+const monthSaving = async (userId, day) => (await Saving.aggregate([{ $match: { userId, date: { $gte: `${day.slice(0, 7)}-01` } } }, { $group: { _id: null, n: { $sum: '$saved' } } }]))[0]?.n || 0;
 const PUBLIC = '-terms -externalId -lastSeenAt -enrichedAt -createdAt -updatedAt -__v -active -userId';
 const savedSet = async userId => new Set((await SavedOffer.find({ userId }).distinct('offerId')).map(String));
-const flat = (e, saved) => { const { offer, ...rest } = e; return { ...offer, ...rest, saved: saved.has(String(offer._id)) }; };
+const flat = (e, saved) => { const { offer, ...rest } = e; return { ...offer, logo: logos.logoOf(offer), ...rest, saved: saved.has(String(offer._id)) }; };
 
 exports.list = async (req, res) => {
+  await logos.load();
   const day = today(), q = req.query, cards = req.account.cards, filter = visible(req.user.id, day);
   if (str(q.bank)) filter.bankId = str(q.bank, 40);
   if (str(q.q)) { const re = new RegExp(escapeRe(str(q.q, 60)), 'i'); filter.$and.push({ $or: [{ merchant: re }, { title: re }, { location: re }, { merchantKey: re }] }); }
@@ -41,19 +45,30 @@ exports.list = async (req, res) => {
 };
 
 // Some banks state "Thursdays only" on the detail page alone, so read it before recommending an
-// offer for today. Results are stored, so each page is read once. A slow bank delays us 5 s at most.
-async function confirmToday(picks, cards, day) {
-  const docs = await Offer.find({ _id: { $in: picks.filter(e => ['hnb', 'ntb'].includes(e.offer.source)).map(e => e.offer._id) }, enrichedAt: null });
-  if (!docs.length) return picks;
+// offer. Results are stored, so each page is read once. A slow bank delays us 5 s at most.
+async function confirmed(offers) {
+  const docs = await Offer.find({ _id: { $in: offers.filter(o => ['hnb', 'ntb'].includes(o.source)).map(o => o._id) }, enrichedAt: null }).limit(12);
+  if (!docs.length) return offers;
   let timer;
   await Promise.race([Promise.all(docs.map(d => service.enrich(d))), new Promise(r => { timer = setTimeout(r, 5000); })]);
   clearTimeout(timer);
   const fresh = new Map((await Offer.find({ _id: { $in: docs.map(d => d._id) } }).select(PUBLIC).lean()).map(o => [String(o._id), o]));
-  return picks.map(e => fresh.has(String(e.offer._id)) ? evaluate(fresh.get(String(e.offer._id)), cards, { today: day }) : e).filter(e => e.usableToday && e.cards.length);
+  return offers.map(o => fresh.get(String(o._id)) || o);
+}
+const confirmToday = async (picks, cards, day) => (await confirmed(picks.map(e => e.offer))).map(o => evaluate(o, cards, { today: day })).filter(e => e.usableToday && e.cards.length);
+
+// For each shop someone follows: the best card today, and a better one later if there is one.
+async function shopBoard(shops, offers, cards, day, saved) {
+  const keys = new Set(shops.map(s => s.key)), here = await confirmed(offers.filter(o => keys.has(o.merchantKey)));
+  return shops.map(s => {
+    const r = compareCards(here.filter(o => o.merchantKey === s.key), cards, { today: day }), later = r.best && (!r.bestToday || r.best.strength > r.bestToday.strength) ? r.best : null;
+    return { key: s.key, name: s.name, logo: logos.logoOf({ merchantKey: s.key }), today: r.bestToday && flat(r.bestToday, saved), later: later && flat(later, saved) };
+  });
 }
 
 // Everything the home screen needs in one request.
 exports.home = async (req, res) => {
+  await logos.load();
   const day = today(), cards = req.account.cards;
   const [offers, saved, reminders, total] = await Promise.all([
     cards.length ? Offer.find({ ...visible(req.user.id, day), bankId: { $in: cards.map(c => c.bankId) } }).select(PUBLIC).lean() : [], savedSet(req.user.id),
@@ -64,9 +79,10 @@ exports.home = async (req, res) => {
   const pick = (list, n) => { const shops = new Set(), cats = {}; return list.filter(e => { const { merchantKey: k, category: c } = e.offer; if (shops.has(k) || (cats[c] || 0) >= 2) return false; shops.add(k); cats[c] = (cats[c] || 0) + 1; return true; }).slice(0, n); };
   const limited = e => e.offer.validDates.length || e.offer.weekdays.length || e.offer.monthDays.length;
   const picks = (await confirmToday(pick(mine.filter(e => e.usableToday), 9), cards, day)).slice(0, 6);
+  const shops = await shopBoard(req.account.shops, offers, cards, day, saved);
   const weekAgo = new Date(Date.now() - 7 * 86400000);
   res.json({ ok: true, data: {
-    today: day, cardCount: cards.length, totalOffers: total, myOffers: mine.length,
+    today: day, shops, savedThisMonth: await monthSaving(req.user.id, day), cardCount: cards.length, totalOffers: total, myOffers: mine.length,
     endingCount: mine.filter(e => e.daysLeft != null && e.daysLeft <= 7).length, newCount: mine.filter(e => e.offer.firstSeenAt > weekAgo).length,
     picks: picks.map(e => flat(e, saved)),
     onlyToday: pick(mine.filter(e => e.usableToday && limited(e)), 4).map(e => flat(e, saved)),
@@ -75,31 +91,43 @@ exports.home = async (req, res) => {
   } });
 };
 
-exports.merchants = async (req, res) => {
-  const q = str(req.query.q, 60);
-  const match = { ...visible(req.user._id, today()) };
+async function findMerchants(userId, query) {
+  await logos.load();
+  const q = str(query, 60);
+  const match = { ...visible(userId, today()) };
   if (q) { const re = new RegExp(escapeRe(q), 'i'); match.$and.push({ $or: [{ merchant: re }, { merchantKey: re }] }); }
-  const rows = await Offer.aggregate([{ $match: match }, { $group: { _id: '$merchantKey', name: { $first: '$merchant' }, category: { $first: '$category' }, banks: { $addToSet: '$bankId' }, offers: { $sum: 1 } } }, { $addFields: { bankCount: { $size: '$banks' } } }, { $sort: { bankCount: -1, offers: -1, _id: 1 } }, { $limit: 12 }]);
-  res.json({ ok: true, data: rows.map(r => ({ key: r._id, name: r.name, category: r.category, offers: r.offers, banks: r.bankCount })) });
-};
+  const rows = await Offer.aggregate([{ $match: match }, { $group: { _id: '$merchantKey', names: { $push: '$merchant' }, category: { $first: '$category' }, banks: { $addToSet: '$bankId' }, offers: { $sum: 1 } } }, { $addFields: { bankCount: { $size: '$banks' } } }, { $sort: { bankCount: -1, offers: -1, _id: 1 } }, { $limit: 12 }]);
+  return rows.map(r => ({ key: r._id, name: shopName(r.names), logo: logos.logoOf({ merchantKey: r._id }), category: r.category, offers: r.offers, banks: r.bankCount }));
+}
+exports.findMerchants = findMerchants;
+exports.merchants = async (req, res) => res.json({ ok: true, data: await findMerchants(req.user._id, req.query.q) });
 
-exports.compare = async (req, res) => {
-  const key = merchantKey(str(req.query.merchant, 160)), day = today(), date = str(req.query.date) || null;
+async function compareAt(query, cards, userId) {
+  await logos.load();
+  const key = merchantKey(str(query.merchant, 160)), day = today(), auto = query.date === 'auto';
+  let date = auto ? null : str(query.date) || null;
   need(key, 'Choose a shop to compare');
   need(!date || (isIsoDate(date) && date >= day), 'Choose today or a later date');
-  const amount = num(req.query.amount) || null, cards = req.account.cards;
-  const [docs, saved] = await Promise.all([Offer.find({ ...visible(req.user.id, day), merchantKey: key }), savedSet(req.user.id)]);
+  const amount = num(query.amount) || null;
+  const [docs, saved] = await Promise.all([Offer.find({ ...visible(userId, day), merchantKey: key }), userId ? savedSet(userId) : new Set()]);
   // Minimum bills and caps live on detail pages, so read them for the few offers being compared.
   await Promise.all(docs.filter(d => cards.some(c => c.bankId === d.bankId)).slice(0, 6).map(d => service.enrich(d)));
-  const offers = docs.map(d => d.toObject()), r = compareCards(offers, cards, { today: day, amount, date });
+  const offers = docs.map(d => { const o = d.toObject(); for (const k of ['terms', 'externalId', 'userId', '__v']) delete o[k]; return o; }), any = compareCards(offers, cards, { today: day, amount });
+  // "auto" answers for someone at the till: today when a card works today, otherwise the best day.
+  if (auto) date = any.bestToday ? day : any.best?.bestDate || null;
+  const r = date ? compareCards(offers, cards, { today: day, amount, date }) : any, nextOf = id => any.perCard.find(c => c.cardId === id)?.best;
   const f = e => e && flat(e, saved);
   const have = new Set(r.perCard.filter(c => c.best).map(c => String(c.best.offer._id)));
   const missed = offers.filter(o => !cards.some(c => c.bankId === o.bankId) && !have.has(String(o._id))).map(o => evaluate(o, [], { today: day, amount, date })).filter(e => e.bestDate).sort((a, b) => (b.saving ?? 0) - (a.saving ?? 0) || b.strength - a.strength);
-  res.json({ ok: true, data: { merchant: docs[0]?.merchant || str(req.query.merchant, 160), offerCount: docs.length, amount, date, best: f(r.best), bestToday: f(r.bestToday), perCard: r.perCard.map(c => ({ cardId: c.cardId, best: f(c.best), others: c.others.map(f) })), otherBanks: missed.slice(0, 3).map(f) } });
-};
+  const days = dayPlan(offers, cards, { today: day, amount }).map(({ date: on, best: b }) => ({ date: on, best: b && { offerId: b.offer._id, bankId: b.offer.bankId, cardId: (b.cards.find(c => c.certainty === 'yes') || b.cards[0]).id, saving: b.saving, strength: b.strength, discountType: b.offer.discountType, discountValue: b.offer.discountValue, upTo: b.offer.upTo, installmentMonths: b.offer.installmentMonths } }));
+  return { key, logo: logos.logoOf({ merchantKey: key }), days, merchant: shopName(docs.map(d => d.merchant)) || str(query.merchant, 160), offerCount: docs.length, amount, date, best: f(r.best), bestToday: f(any.bestToday), bestAnyDay: f(any.best), perCard: r.perCard.map(c => ({ cardId: c.cardId, best: f(c.best), next: c.best ? null : f(nextOf(c.cardId)), others: c.others.map(f) })), otherBanks: missed.slice(0, 3).map(f) };
+}
+exports.compareAt = compareAt;
+exports.compare = async (req, res) => { const data = await compareAt(req.query, req.account.cards, req.user.id); res.json({ ok: true, data: { ...data, following: req.account.shops.some(s => s.key === data.key) } }); };
 
 // Days that matter: offers that run only on certain days, offers ending, and reminders.
 exports.calendar = async (req, res) => {
+  await logos.load();
   const month = str(req.query.month, 7) || today().slice(0, 7);
   need(validMonth(month), 'Month must look like 2026-12');
   const first = `${month}-01`, cards = req.account.cards;
@@ -108,7 +136,7 @@ exports.calendar = async (req, res) => {
     Reminder.find({ userId: req.user.id, onDate: { $gte: first, $lte: `${month}-31` } }).populate('offerId', 'merchant title bank bankId').lean()
   ]);
   const mine = offers.map(o => evaluate(o, cards, {})).filter(e => e.cards.length).sort((a, b) => b.strength - a.strength);
-  const brief = e => ({ _id: e.offer._id, merchant: e.offer.merchant, title: e.offer.title, bank: e.offer.bank, bankId: e.offer.bankId });
+  const brief = e => ({ _id: e.offer._id, merchant: e.offer.merchant, title: e.offer.title, bank: e.offer.bank, bankId: e.offer.bankId, logo: logos.logoOf(e.offer) });
   const days = [];
   for (let d = first; d.startsWith(month); d = addDays(d, 1)) {
     const past = d < today();
@@ -128,6 +156,7 @@ async function findVisible(req) {
 exports.findVisible = findVisible;
 
 exports.detail = async (req, res) => {
+  await logos.load();
   const o = await service.enrich(await findVisible(req));
   const [saved, reminders, same] = await Promise.all([savedSet(req.user.id), Reminder.find({ userId: req.user.id, offerId: o._id }).lean(), Offer.countDocuments({ ...visible(req.user.id, today()), merchantKey: o.merchantKey, _id: { $ne: o._id } })]);
   res.json({ ok: true, data: { ...flat(evaluate(o.toObject(), req.account.cards, {}), saved), reminders, alsoAtShop: same } });

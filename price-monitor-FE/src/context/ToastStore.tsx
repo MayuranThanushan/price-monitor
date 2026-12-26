@@ -26,9 +26,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div ref={box} aria-live='polite' {...{ popover: 'manual' }} className='pointer-events-none fixed inset-x-4 bottom-4 top-auto z-[60] m-0 w-auto flex-col items-center gap-2 border-0 bg-transparent p-0 open:flex sm:left-auto sm:items-end [&:popover-open]:flex'>
+      <div ref={box} aria-live='polite' {...{ popover: 'manual' }} className='pointer-events-none fixed inset-x-4 bottom-24 top-auto z-[60] m-0 w-auto flex-col items-center gap-2 border-0 bg-transparent p-0 open:flex sm:left-auto sm:items-end md:bottom-5 [&:popover-open]:flex'>
         {toasts.map(t => { const Icon = ICON[t.type]; return (
-          <div key={t.id} className={`animate-fade-in flex max-w-sm items-center gap-2.5 rounded-md px-4 py-3 text-sm font-medium text-white shadow-lg ${t.type === 'error' ? 'bg-red-700' : 'bg-brandBlack'}`}>
+          <div key={t.id} className={`animate-fade-in flex max-w-sm items-center gap-2.5 rounded-tile px-4 py-3 text-sm font-semibold text-white shadow-lg ring-1 ring-white/15 ${t.type === 'error' ? 'bg-red-700' : 'bg-night'}`}>
             <Icon className={`h-4 w-4 shrink-0 ${t.type === 'success' ? 'text-green-400' : ''}`} aria-hidden />{t.message}
           </div>) })}
       </div>

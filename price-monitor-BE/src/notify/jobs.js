@@ -17,6 +17,7 @@ function reminderMessage(user, offer, reminder) {
   const text = `Price Monitor: ${offer.title}${offer.title.includes(offer.merchant) ? '' : ` at ${offer.merchant}`} with ${offer.bank}, ${when}.${min}${ended} ${link}`;
   return {
     text,
+    push: { title: `${offer.merchant}: use ${offer.bank} ${when}`, body: `${offer.title}.${min}${ended}`, url: `/offers?offer=${offer._id}` },
     email: { subject: `Reminder: ${offer.merchant} offer ${when}`, type: 'card_offer', data: { name: user.name, heading: `Your ${offer.merchant} offer is ${when}`, lines: [offer.title, `Pay with your ${offer.bank} card.${min}`, offer.validTo ? `Ends ${dayName(offer.validTo)}.` : '', ended.trim()], link, linkText: 'Open the offer' } }
   };
 }
@@ -69,4 +70,21 @@ async function runDigest(now = new Date()) {
   return { sent };
 }
 
-module.exports = { runReminders, runDigest, reminderMessage, visible };
+// Tells people about new offers at the shops they follow. Runs after the bank sites are read.
+async function runShopNews(now = new Date()) {
+  const day = today(now);
+  let sent = 0;
+  for (const user of await User.find({ 'shops.0': { $exists: true }, 'push.0': { $exists: true }, 'cards.0': { $exists: true }, 'notify.channels': 'push' })) {
+    const since = user.shopNewsAt || user.createdAt;
+    await User.updateOne({ _id: user._id }, { shopNewsAt: now });
+    const offers = await Offer.find({ ...visible(user._id, day), merchantKey: { $in: user.shops.map(s => s.key) }, firstSeenAt: { $gt: since } }).lean();
+    const mine = offers.map(o => evaluate(o, user.cards, { today: day })).filter(e => e.cards.length && e.bestDate).sort((a, b) => b.strength - a.strength);
+    if (!mine.length) continue;
+    const top = mine[0].offer, more = mine.length - 1;
+    const [r] = await deliver(user, ['push'], { push: { title: `New at ${top.merchant}`, body: `${top.title} with ${top.bank}${more ? `, and ${more} more at your shops` : ''}`, url: more ? '/dashboard' : `/offers?offer=${top._id}` } });
+    if (r.ok) sent++;
+  }
+  return { sent };
+}
+
+module.exports = { runReminders, runDigest, runShopNews, reminderMessage, visible };

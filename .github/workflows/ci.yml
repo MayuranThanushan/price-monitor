@@ -26,6 +26,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: price-monitor-FE/package-lock.json }
       - run: npm ci
       - run: npm run build
+      - run: grep -q /assets/ dist/sw.js   # the offline file list was filled in
   image:
     runs-on: ubuntu-latest
     needs: [api, web]

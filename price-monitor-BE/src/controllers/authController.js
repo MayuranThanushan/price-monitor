@@ -55,7 +55,7 @@ exports.update = async (req, res) => {
     if (password) { checkPassword(password); user.password = password; }
   }
   if (notify && typeof notify === 'object') {
-    if (Array.isArray(notify.channels)) user.notify.channels = ['email', 'sms', 'whatsapp'].filter(c => notify.channels.includes(c));
+    if (Array.isArray(notify.channels)) user.notify.channels = ['email', 'push', 'sms', 'whatsapp'].filter(c => notify.channels.includes(c));
     if (notify.hour !== undefined) { need(Number.isInteger(notify.hour) && notify.hour >= 0 && notify.hour <= 23, 'Choose an hour from 0 to 23'); user.notify.hour = notify.hour; }
     if (notify.digest !== undefined) { need(['off', 'daily', 'weekly'].includes(notify.digest), 'Choose off, daily or weekly'); user.notify.digest = notify.digest; }
   }

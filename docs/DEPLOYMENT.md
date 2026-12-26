@@ -12,6 +12,10 @@ The simplest setup is one container that runs the API, the scheduled jobs and th
 
 Everything else is optional and described in [.env.example](../.env.example). For reminders, see [NOTIFICATIONS.md](NOTIFICATIONS.md).
 
+## Your own computer
+
+See [Use it on your own computer](../README.md#use-it-on-your-own-computer): `npm run setup`, then `npm start`.
+
 ## Your own server
 
 ```bash
@@ -20,7 +24,7 @@ docker compose up -d --build
 docker compose exec app node scripts/create-admin.js you@example.com "a long password" "Your name"
 ```
 
-Put a reverse proxy with HTTPS in front (Caddy, nginx) and set `TRUST_PROXY=1`, so that rate limits see each visitor's address. Leave it at 0 when there is no proxy.
+Phone notifications and installing the app need HTTPS. Put a reverse proxy with HTTPS in front (Caddy, nginx) and set `TRUST_PROXY=1`, so that rate limits see each visitor's address. Leave it at 0 when there is no proxy.
 
 ## Render
 
@@ -38,6 +42,8 @@ If your existing Railway service has its root directory set to `price-monitor-BE
 2. In Vercel, import the repository with the root directory `price-monitor-FE`. Set `VITE_API_BASE_URL` to the API address, without `/api`.
 3. On the API, set `CORS_ORIGIN` and `APP_URL` to the Vercel address.
 
+With this split, the installed app opens offline but does not keep answers, because they come from another address. Use the single container if that matters.
+
 `VITE_API_BASE_URL` is fixed when the website is built, so redeploy after changing it.
 
 ## Hosts that put the server to sleep
@@ -53,6 +59,8 @@ Free plans often stop a server that has no visitors, and then nothing is sent. S
 ```bash
 curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-address/api/cron/reminders
 ```
+
+The server also reads the banks when it starts, if the last run was more than 20 hours ago. Set `SCRAPE_ON_START=false` to stop that.
 
 A full refresh takes about five minutes, and the host must stay awake for it.
 

@@ -1,10 +1,10 @@
 const cron = require('node-cron');
 const offers = require('../offers/service');
 const scraperService = require('../services/scraperService');
-const { runReminders, runDigest } = require('../notify/jobs');
+const { runReminders, runDigest, runShopNews } = require('../notify/jobs');
 
 const JOBS = {
-  scrape: async () => ({ offers: await offers.runAll(), prices: await scraperService.runAllActiveScrapers() }),
+  scrape: async () => ({ offers: await offers.runAll(), news: await runShopNews(), prices: await scraperService.runAllActiveScrapers() }),
   reminders: runReminders,
   digest: runDigest
 };

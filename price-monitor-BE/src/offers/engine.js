@@ -91,4 +91,13 @@ function compareCards(offers, cards, opts = {}) {
   return { perCard, best: evaluated[0] || null, bestToday: evaluated.find(e => e.usableToday) || null };
 }
 
-module.exports = { cardMatch, validOn, nextValidDate, estimate, strength, evaluate, rank, compareCards };
+// The best card for each of the next days at one shop.
+function dayPlan(offers, cards, { today = todayOf(), amount = null, days = 14 } = {}) {
+  return Array.from({ length: days }, (_, i) => {
+    const date = addDays(today, i);
+    const best = offers.map(o => evaluate(o, cards, { today, amount, date })).filter(e => e.cards.length && e.bestDate).sort(rank)[0];
+    return { date, best: best || null };
+  });
+}
+
+module.exports = { dayPlan, cardMatch, validOn, nextValidDate, estimate, strength, evaluate, rank, compareCards };

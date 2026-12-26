@@ -12,7 +12,7 @@ export const monthName = (m: string) => fmt(`${m}-01`, { month: 'long', year: 'n
 export const whenLabel = (s: string) => (s === today() ? 'Today' : s === addDays(today(), 1) ? 'Tomorrow' : shortDay(s))
 
 export const NETWORK: Record<Network, string> = { visa: 'Visa', mastercard: 'Mastercard', amex: 'American Express', jcb: 'JCB', unionpay: 'UnionPay', lankapay: 'LankaPay' }
-export const CHANNEL: Record<Channel, string> = { email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp' }
+export const CHANNEL: Record<Channel, string> = { push: 'Phone notification', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp' }
 export const cap = (s: string) => s.replace(/(^|\s)\w/g, c => c.toUpperCase())
 export const cardName = (c: UserCard, bank?: string) => c.nickname || [bank, cap(c.tier), NETWORK[c.network], c.type].filter(Boolean).join(' ')
 
@@ -26,6 +26,9 @@ export function dealLabel(o: Deal): { pre: string; big: string; small: string; t
   if (o.discountType === 'installment') return make(`${o.installmentMonths} mo`, 'instalments', '')
   return make('Offer', 'see details', '')
 }
+
+export const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 || n % 1000 === 0 ? 0 : 1)}k` : String(Math.round(n)))
+export const dealShort = (o: Deal) => o.discountType === 'percent' || o.discountType === 'cashback' ? `${o.discountValue}%` : o.discountType === 'amount' ? short(o.discountValue || 0) : o.discountType === 'bogo' ? '2for1' : o.discountType === 'installment' ? `${o.installmentMonths}mo` : 'Yes'
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export function validity(o: Offer): string {

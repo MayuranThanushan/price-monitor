@@ -1,5 +1,5 @@
 import api from './axiosClient'
-import type { Account, Catalog, Channel, Offer, OfferDetail, Reminder, UserCard } from '../types'
+import type { Account, Bank, Catalog, Channel, Offer, OfferDetail, Reminder, UserCard } from '../types'
 
 const data = <T>(p: Promise<{ data: { data: T } }>) => p.then(r => r.data.data)
 const body = <T = any>(p: Promise<{ data: T }>) => p.then(r => r.data)
@@ -25,9 +25,12 @@ export const cards = {
 }
 
 export interface OfferPage { data: Offer[]; total: number; page: number; pages: number; categories: Record<string, number> }
-export interface Home { today: string; cardCount: number; totalOffers: number; myOffers: number; endingCount: number; newCount: number; picks: Offer[]; onlyToday: Offer[]; ending: Offer[]; reminders: Reminder[] }
-export interface Comparison { merchant: string; offerCount: number; amount: number | null; date: string | null; best: Offer | null; bestToday: Offer | null; perCard: { cardId: string; best: Offer | null; others: Offer[] }[]; otherBanks: Offer[] }
-export interface Merchant { key: string; name: string; category: string; offers: number; banks: number }
+export interface Shop { key: string; name: string }
+export interface ShopRow extends Shop { logo: string | null; today: Offer | null; later: Offer | null }
+export interface DayBest { date: string; best: (Pick<Offer, 'bankId' | 'saving' | 'discountType' | 'discountValue' | 'upTo' | 'installmentMonths'> & { offerId: string; cardId: string; strength: number }) | null }
+export interface Home { today: string; cardCount: number; totalOffers: number; myOffers: number; endingCount: number; newCount: number; picks: Offer[]; onlyToday: Offer[]; shops: ShopRow[]; savedThisMonth: number; ending: Offer[]; reminders: Reminder[] }
+export interface Comparison { merchant: string; key: string; logo: string | null; following: boolean; days: DayBest[]; bestAnyDay: Offer | null; offerCount: number; amount: number | null; date: string | null; best: Offer | null; bestToday: Offer | null; perCard: { cardId: string; best: Offer | null; next: Offer | null; others: Offer[] }[]; otherBanks: Offer[] }
+export interface Merchant { key: string; name: string; logo: string | null; category: string; offers: number; banks: number }
 export type BriefOffer = Pick<Offer, '_id' | 'merchant' | 'title' | 'bank' | 'bankId'>
 export interface CalendarDay { date: string; special: { count: number; top: BriefOffer[] }; ending: { count: number; top: BriefOffer[] }; reminders: { _id: string; status: string; offer: BriefOffer }[] }
 export interface Source { _id: string; bank: string; bankId: string | null; cardType: 'credit' | 'debit' | 'both'; url?: string; urlCredit?: string; urlDebit?: string; active: boolean; lastRunAt?: string; lastCount?: number; lastError?: string }
@@ -46,6 +49,19 @@ export const offers = {
   removeSource: (id: string) => body(api.delete(`/offers/sources/${id}`))
 }
 
+export const shops = {
+  add: (merchant: string) => data<Shop[]>(api.post('/shops', { merchant })),
+  remove: (key: string) => data<Shop[]>(api.delete(`/shops/${encodeURIComponent(key)}`))
+}
+
+// Open to visitors who have not signed up.
+export type PublicBank = Pick<Bank, 'id' | 'name' | 'short' | 'color' | 'types' | 'networks' | 'offers'>
+export const visitor = {
+  summary: () => data<{ banks: PublicBank[]; tiers: string[]; offers: number; shops: Merchant[] }>(api.get('/public/summary')),
+  merchants: (q: string) => data<Merchant[]>(api.get('/public/merchants', { params: { q } })),
+  compare: (p: { merchant: string; amount?: string; date?: string; cards: CardInput[] }) => data<Comparison & { cards: UserCard[] }>(api.post('/public/compare', p))
+}
+
 export const reminders = {
   list: () => data<Reminder[]>(api.get('/reminders')),
   create: (p: { offerId: string; onDate: string; daysBefore: number; channels: Channel[] }) => data<Reminder>(api.post('/reminders', p)),
@@ -53,7 +69,10 @@ export const reminders = {
 }
 
 export const notifications = {
-  status: () => data<{ channels: Record<Channel, boolean>; phone: string; phoneVerified: boolean; notify: Account['notify'] }>(api.get('/notifications')),
+  status: () => data<{ channels: Record<Channel, boolean>; phone: string; devices: number; phoneVerified: boolean; notify: Account['notify'] }>(api.get('/notifications')),
+  pushKey: () => data<{ key: string }>(api.get('/notifications/push')).then(r => r.key),
+  addDevice: (sub: PushSubscriptionJSON) => data<{ devices: number }>(api.post('/notifications/push', sub)),
+  removeDevice: (endpoint: string) => body(api.delete('/notifications/push', { data: { endpoint } })),
   startPhone: (phone: string, channel: Channel) => body(api.post('/notifications/phone', { phone, channel })),
   verifyPhone: (code: string) => body(api.post('/notifications/phone/verify', { code })),
   removePhone: () => body(api.delete('/notifications/phone')),

@@ -1,10 +1,12 @@
 const crypto = require('crypto');
 const { status, deliver, normalisePhone, channels } = require('../notify/channels');
+const push = require('../notify/push');
+const User = require('../models/User');
 const { need, str } = require('../utils/http');
 
 const hash = (id, code) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${id}:${code}`).digest('hex');
 
-exports.status = async (req, res) => res.json({ ok: true, data: { channels: status(), phone: req.account.phone, phoneVerified: req.account.phoneVerified, notify: req.account.notify } });
+exports.status = async (req, res) => res.json({ ok: true, data: { channels: status(), phone: req.account.phone, devices: req.account.push.length, phoneVerified: req.account.phoneVerified, notify: req.account.notify } });
 
 // Texts are only ever sent to a number whose owner typed back a code.
 exports.startPhone = async (req, res) => {
@@ -32,15 +34,34 @@ exports.verifyPhone = async (req, res) => {
 
 exports.removePhone = async (req, res) => {
   const u = req.account;
-  u.phone = ''; u.phoneVerified = false; u.phoneCode = undefined; u.notify.channels = u.notify.channels.filter(c => c === 'email');
+  u.phone = ''; u.phoneVerified = false; u.phoneCode = undefined; u.notify.channels = u.notify.channels.filter(c => ['email', 'push'].includes(c));
   await u.save();
   res.json({ ok: true, user: u.safe() });
 };
 
 exports.test = async (req, res) => {
   const channel = req.body.channel;
-  need(['email', 'sms', 'whatsapp'].includes(channel), 'Choose a channel');
-  const [r] = await deliver(req.account, [channel], { text: 'Price Monitor: this is a test. Your reminders will arrive here.', email: { type: 'card_offer', data: { name: req.account.name, heading: 'Your reminders are working', lines: ['This is a test. Your offer reminders will arrive at this address.'] } } });
+  need(['email', 'push', 'sms', 'whatsapp'].includes(channel), 'Choose a channel');
+  const [r] = await deliver(req.account, [channel], { text: 'Price Monitor: this is a test. Your reminders will arrive here.', push: { title: 'Notifications are on', body: 'Your offer reminders will arrive here.', url: '/reminders' }, email: { type: 'card_offer', data: { name: req.account.name, heading: 'Your reminders are working', lines: ['This is a test. Your offer reminders will arrive at this address.'] } } });
   need(r.ok, r.error, 502);
   res.json({ ok: true });
+};
+
+exports.pushKey = async (_req, res) => res.json({ ok: true, data: { key: (await push.vapid()).publicKey } });
+exports.addDevice = async (req, res) => {
+  const sub = push.readSubscription(req.body), u = req.account;
+  need(sub, 'This browser does not support notifications');
+  // A browser belongs to whoever signed in last, so notes never reach the previous person.
+  await User.updateMany({ 'push.endpoint': sub.endpoint, _id: { $ne: u._id } }, { $pull: { push: { endpoint: sub.endpoint } } });
+  u.push = [...u.push.filter(d => d.endpoint !== sub.endpoint), sub].slice(-5);
+  if (!u.notify.channels.includes('push')) u.notify.channels.push('push');
+  await u.save();
+  res.status(201).json({ ok: true, data: { devices: u.push.length } });
+};
+exports.removeDevice = async (req, res) => {
+  const u = req.account, endpoint = str(req.body.endpoint, 1000);
+  u.push = u.push.filter(d => d.endpoint !== endpoint);
+  if (!u.push.length) u.notify.channels = u.notify.channels.filter(c => c !== 'push');
+  await u.save();
+  res.json({ ok: true, data: { devices: u.push.length } });
 };

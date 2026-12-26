@@ -21,10 +21,13 @@ const UserSchema = new mongoose.Schema({
   phoneVerified: { type: Boolean, default: false },
   phoneCode: { hash: String, phone: String, expiresAt: Date, attempts: Number, sentAt: Date },
   notify: {
-    channels: { type: [{ type: String, enum: ['email', 'sms', 'whatsapp'] }], default: ['email'] },
+    channels: { type: [{ type: String, enum: ['email', 'push', 'sms', 'whatsapp'] }], default: ['email'] },
     hour: { type: Number, default: 8, min: 0, max: 23 },
     digest: { type: String, enum: ['off', 'daily', 'weekly'], default: 'off' }
   },
+  shops: { type: [{ _id: false, key: String, name: String }], default: [] }, // shops shown on the Today page
+  push: { type: [{ _id: false, endpoint: String, keys: { p256dh: String, auth: String }, addedAt: { type: Date, default: Date.now } }], default: [] },
+  shopNewsAt: { type: Date },
   lastDigestOn: { type: String, default: '' },
   reset: { hash: String, expiresAt: Date },
   tokenVersion: { type: Number, default: 0 } // raised to sign out every session
@@ -45,7 +48,8 @@ UserSchema.pre('save', async function () {
 UserSchema.methods.comparePassword = function (password) { return bcrypt.compare(password, this.password); };
 UserSchema.methods.safe = function () {
   const o = this.toObject();
-  for (const k of ['password', 'phoneCode', 'reset', 'tokenVersion', 'lastDigestOn', '__v']) delete o[k];
+  o.devices = o.push.length;
+  for (const k of ['password', 'phoneCode', 'reset', 'tokenVersion', 'lastDigestOn', 'push', 'shopNewsAt', '__v']) delete o[k];
   return { ...o, id: o._id };
 };
 

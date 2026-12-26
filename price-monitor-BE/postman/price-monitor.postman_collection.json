@@ -147,6 +147,44 @@
       ]
     },
     {
+      "name": "Without an account",
+      "item": [
+        {
+          "name": "Banks, totals and popular shops",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/public/summary"
+          }
+        },
+        {
+          "name": "Find shops that have offers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/public/merchants"
+          }
+        },
+        {
+          "name": "Compare up to 6 cards for a shop: merchant, amount, cards",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/public/compare",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Cards",
       "item": [
         {
@@ -205,6 +243,44 @@
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/api/cards/:id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "My shops",
+      "item": [
+        {
+          "name": "List shops you follow",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/shops"
+          }
+        },
+        {
+          "name": "Follow a shop: merchant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/shops",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Stop following a shop",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/shops/:key"
           }
         }
       ]
@@ -446,6 +522,39 @@
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/api/notifications/phone"
+          }
+        },
+        {
+          "name": "Key a browser needs to receive notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications/push"
+          }
+        },
+        {
+          "name": "Send notifications to this browser",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications/push",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Stop notifications to a browser: endpoint",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications/push"
           }
         },
         {

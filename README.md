@@ -9,16 +9,20 @@ MongoDB, Express, React and Node.js.
 **Card offers**
 
 - Reads offers from 8 banks every morning (list below).
-- **Best card:** pick a shop and a bill amount. Every card you carry is ranked by what it saves, after minimum bills and caps, with the best day for each.
-- **Calendar:** offers that only run on certain days, and the last day of offers.
-- **Reminders** by email, SMS or WhatsApp, on the day or up to a week before. Any offer can also be added to a phone calendar.
-- **Email summary** of new offers for your cards, daily or on Mondays.
-- **Savings log** with a monthly chart.
-- Search, filters, saved offers and sharing.
+- **Which card?** Name a shop and a bill, from any screen (press `/` on a computer). You get one card, what it saves today, and a better day if you can wait.
+- **Two weeks ahead:** the best of your cards at that shop for each of the next 14 days.
+- **My shops:** follow up to 12 places and see your best card at each one every day.
+- **Plan:** a calendar of offers that only run on certain days, and your reminders.
+- **Reminders** by phone notification (free, nothing to set up), email, SMS or WhatsApp, on the day or up to a week before. Any offer can also be added to a phone calendar.
+- **News:** a phone notification when a bank adds an offer at a shop you follow, and an email summary, daily or on Mondays.
+- **Wallet:** your cards, and a log of what they saved you with a monthly chart and CSV download.
+- **Works as an app:** install it on a phone or computer. The last answers stay on the device for shops with no signal.
+- **Front page to try first:** visitors pick their banks and a shop and get a real answer before signing up.
+- Light and dark colours, search, filters, saved offers and sharing.
 
 **Shop prices**
 
-- Track a shop page by keyword and target price, with price history and drop alerts.
+- Watch a shop page by keyword and target price, with price history and drop alerts.
 
 **Admins**
 
@@ -41,9 +45,26 @@ People can still add cards from the banks on the right. An admin can publish the
 
 Offers are read from free text, so a detail can be wrong. The app links each offer to the bank's page and asks people to check the terms before they pay.
 
-## Run it
+## Use it on your own computer
 
-You need Node.js 22 or later, and MongoDB.
+You need [Node.js 22](https://nodejs.org) or later, and [MongoDB](https://www.mongodb.com/try/download/community) running on the computer or a free MongoDB Atlas address.
+
+```bash
+npm run setup    # once, and again after an update
+npm start        # then open http://localhost:4000
+```
+
+Setup installs everything, builds the website and makes `price-monitor-BE/.env` with its own private key. If that file is already there, it is left as it is. The first start reads the banks, which takes about five minutes. If the computer was off at 6 in the morning, offers are read the next time you start.
+
+Create your account in the browser, then make yourself an admin to see the bank status pages:
+
+```bash
+npm run make-admin -- you@example.com
+```
+
+Phone notifications work on the computer itself at `localhost`. To use the app and its notifications on your phone, it needs a secure (https) address: see [Hosting](docs/DEPLOYMENT.md).
+
+## Work on the code
 
 ```bash
 # API, on http://localhost:4000
@@ -60,8 +81,6 @@ npm ci
 cp .env.example .env
 npm run dev
 ```
-
-An empty database is filled on first start. That takes about five minutes.
 
 With Docker, both parts and MongoDB run from one command:
 
@@ -84,7 +103,7 @@ People need to add their cards again, because version 1 stored them as free text
 ## Documentation
 
 - [Hosting](docs/DEPLOYMENT.md): Docker, Render, Railway, or Vercel with a separate API
-- [Reminders](docs/NOTIFICATIONS.md): setting up email, SMS and WhatsApp
+- [Reminders](docs/NOTIFICATIONS.md): phone notifications, email, SMS and WhatsApp
 - [Bank sources](docs/BANK_SOURCES.md): how reading works, and how to add a bank
 - [Architecture](docs/ARCHITECTURE.md)
 - [API](price-monitor-BE/README.md) and [website](price-monitor-FE/README.md)

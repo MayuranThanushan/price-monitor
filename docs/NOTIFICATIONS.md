@@ -1,8 +1,19 @@
 # Setting up reminders
 
-Each channel turns on when its settings are present. Until then the app says "Not set up on this server yet". After changing settings, restart the server, then open **Settings** and choose **Send a test**.
+Phone notifications work from the start. Each other channel turns on when its settings are present. Until then the app says "Not set up on this server yet". After changing settings, restart the server, then open **Settings** and choose **Send a test**.
 
 Phone numbers must be Sri Lankan mobiles, and people confirm theirs with a code before anything is sent to it.
+
+## Phone notifications
+
+Nothing to set up and nothing to pay. The server makes its own keys on first use and keeps them in the database. Each person turns them on per device in **Settings > Reminders**.
+
+- The site must have an https address. `localhost` also works, for the same computer.
+- **iPhone and iPad:** open the site in Safari, choose Share, then Add to Home Screen, and turn notifications on inside the installed app.
+- Up to 5 devices per person. A device that stops accepting notifications is removed.
+- They carry reminders, price drops, and new offers at shops the person follows.
+
+To use your own keys, set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (make them with `npx web-push generate-vapid-keys`). Changing keys means every device must be turned on again.
 
 ## Email
 

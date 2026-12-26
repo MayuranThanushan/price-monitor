@@ -201,8 +201,16 @@ function merchantKey(name) {
 // ComBank titles are sentences: "Enjoy … deals at Keells with ComBank Credit Cards".
 function merchantFromTitle(title) {
   const t = clean(title);
-  const m = /\b(?:at|from|with)\s+(?!com\s?bank)(.+?)\s+(?:with|using|when|and|for|via)\s+(?:your\s+)?(?:com\s?bank|you)\b/i.exec(t);
-  return m ? m[1].trim() : null;
+  const m = /\b(?:at|from|with)\s+(?!com\s?bank)(.+?)\s+(?:with|using|when|and|for|via)\s+(?:your\s+)?(?:com\s?bank\b|you\b|q\+)/i.exec(t);
+  return m ? m[1].trim().replace(/^\p{Ll}/u, c => c.toUpperCase()) : null;
 }
 
-module.exports = { clean, parseValidity, parseDayLimits, parseDiscount, parseLimits, parseCards, parseCategory, merchantKey, merchantFromTitle, CATEGORY_LABELS, TIERS, NETWORK_IDS: NETWORKS.map(n => n[0]), addDays };
+// Banks write one shop many ways. Show the most common spelling, then the shortest, and avoid shouting.
+function shopName(names) {
+  const n = {}, loud = s => s.length > 5 && s === s.toUpperCase();
+  for (const x of names) n[x] = (n[x] || 0) + 1;
+  const best = Object.keys(n).sort((a, b) => loud(a) - loud(b) || n[b] - n[a] || a.length - b.length)[0] || '';
+  return loud(best) ? best.toLowerCase().replace(/(^|[\s(&-])\p{L}/gu, c => c.toUpperCase()) : best;
+}
+
+module.exports = { shopName, clean, parseValidity, parseDayLimits, parseDiscount, parseLimits, parseCards, parseCategory, merchantKey, merchantFromTitle, CATEGORY_LABELS, TIERS, NETWORK_IDS: NETWORKS.map(n => n[0]), addDays };

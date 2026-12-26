@@ -260,3 +260,48 @@ test('the API page lists every route', () => {
   }
   listed.delete('GET /api/health'); assert.deepEqual([...listed], []);
 });
+
+test('shops you follow: best card today, a better day later, and per-person lists', async () => {
+  await offer({ title: '10% off', discountValue: 10 });
+  await offer({ title: '30% off', bankId: 'boc', bank: 'BOC', source: 'boc', cardTypes: ['debit'], discountValue: 30, validDates: [addDays(T, 3)], validFrom: addDays(T, 3), validTo: addDays(T, 3), image: 'https://cdn.example/keells.png' });
+  await as(me, 'post', '/shops', { merchant: 'KEELLS Super' }).expect(201); await as(me, 'post', '/shops', { merchant: 'Keells' }).expect(201);
+  const h = (await as(me, 'get', '/offers/home')).body.data;
+  assert.equal(h.shops.length, 1); assert.equal(h.shops[0].today.title, '10% off'); assert.equal(h.shops[0].later.bestDate, addDays(T, 3)); assert.equal(h.shops[0].logo, 'https://cdn.example/keells.png');
+  assert.equal(h.shops[0].today.logo, 'https://cdn.example/keells.png', 'HNB offer borrows the shop logo');
+  assert.equal((await as(other, 'get', '/shops')).body.data.length, 0);
+  const c = (await as(me, 'get', '/offers/compare?merchant=keells&amount=10000')).body.data;
+  const auto = (await as(me, 'get', '/offers/compare?merchant=keells&amount=10000&date=auto')).body.data;
+  assert.equal(auto.date, T); assert.equal(auto.best.saving, 1000); assert.equal(auto.bestAnyDay.saving, 3000); assert.equal(auto.perCard.find(x => !x.best).next.bestDate, addDays(T, 3));
+  assert.equal(c.following, true); assert.equal(c.days.length, 14); assert.equal(c.days[0].best.saving, 1000); assert.equal(c.days[3].best.saving, 3000); assert.equal(c.days[4].best.saving, 1000);
+  await as(me, 'delete', '/shops/keells').expect(200); assert.equal((await as(me, 'get', '/shops')).body.data.length, 0);
+});
+
+const SUB = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc123', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } };
+test('phone notifications: real push services only, reminders, dead devices, new offers at followed shops', async () => {
+  const { transport } = require('../src/notify/push'), pushed = []; let fail = null;
+  transport.send = async (s, body) => { if (fail) throw Object.assign(new Error('gone'), { statusCode: fail }); pushed.push(JSON.parse(body)); };
+  const key = (await as(me, 'get', '/notifications/push')).body.data.key; assert.ok(key.length > 80); assert.equal((await as(other, 'get', '/notifications/push')).body.data.key, key);
+  for (const endpoint of ['http://127.0.0.1/x', 'https://evil.example/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.example/', 'https://fcm.googleapis.com:8443/x']) await as(me, 'post', '/notifications/push', { ...SUB, endpoint }).expect(400);
+  const o = await offer({});
+  await as(me, 'post', '/reminders', { offerId: o.id, onDate: T, channels: ['push'] }).expect(400);
+  await as(other, 'post', '/notifications/push', SUB).expect(201); await as(me, 'post', '/notifications/push', SUB).expect(201);
+  assert.equal((await as(other, 'get', '/notifications')).body.data.devices, 0, 'a device belongs to one person');
+  const acc = (await as(me, 'get', '/auth/me')).body.user; assert.equal(acc.devices, 1); assert.equal(acc.push, undefined); assert.ok(acc.notify.channels.includes('push'));
+  const r = (await as(me, 'post', '/reminders', { offerId: o.id, onDate: T, channels: ['push'] }).expect(201)).body.data;
+  await jobs.runReminders(new Date(Date.now() + 864e5 * 0 + new Date(r.sendAt).getTime() - Date.now() + 1000)); assert.match(pushed[0].title, /Keells/); assert.equal(pushed[0].url, `/offers?offer=${o._id}`);
+  await as(me, 'post', '/shops', { merchant: 'Keells' }); await jobs.runShopNews(); pushed.length = 0;
+  await jobs.runShopNews(); assert.equal(pushed.length, 0, 'nothing new, nothing sent');
+  await offer({ title: '35% off', discountValue: 35, firstSeenAt: new Date(Date.now() + 1000) }); await jobs.runShopNews(); assert.equal(pushed.length, 1); assert.match(pushed[0].body, /35% off/);
+  fail = 410; await as(me, 'post', '/notifications/test', { channel: 'push' }).expect(502); assert.equal((await as(me, 'get', '/notifications')).body.data.devices, 0);
+  await as(me, 'delete', '/shops/keells');
+});
+
+test('visitors can try a comparison without an account', async () => {
+  await offer({}); await offer({ title: '90% secret', discountValue: 90, userId: me.id });
+  const s = (await api.get('/api/public/summary').expect(200)).body.data; assert.equal(s.offers, 1); assert.equal(s.shops[0].key, 'keells');
+  const c = (await api.post('/api/public/compare').send({ merchant: 'Keells', amount: 5000, cards: [HNB] }).expect(200)).body.data;
+  assert.equal(c.best.saving, 1000); assert.equal(c.best.userId, undefined); assert.equal(c.cards.length, 1);
+  await api.post('/api/public/compare').send({ merchant: 'Keells', cards: [] }).expect(400);
+  await api.post('/api/public/compare').send({ merchant: 'Keells', cards: [{ bankId: { $ne: 1 } }] }).expect(400);
+  await api.get('/api/offers/home').expect(401);
+});

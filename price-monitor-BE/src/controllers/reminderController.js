@@ -17,11 +17,12 @@ exports.create = async (req, res) => {
   need(isIsoDate(onDate) && onDate >= today(), 'Choose today or a later date');
   need(validOn(offer, onDate), 'This offer does not run on that day');
   need([0, 1, 2, 3, 7].includes(daysBefore), 'Choose when to be reminded');
-  const ready = status(), channels = ['email', 'sms', 'whatsapp'].filter(c => (Array.isArray(req.body.channels) ? req.body.channels : user.notify.channels).includes(c));
+  const ready = status(), channels = ['email', 'push', 'sms', 'whatsapp'].filter(c => (Array.isArray(req.body.channels) ? req.body.channels : user.notify.channels).includes(c));
   need(channels.length, 'Choose at least one way to be reminded');
   for (const c of channels) {
-    need(ready[c], `${{ email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp' }[c]} is not available on this server yet`);
-    need(c === 'email' || user.phoneVerified, 'Verify your phone number in Settings first');
+    need(ready[c], `${{ email: 'Email', push: 'Phone notifications', sms: 'SMS', whatsapp: 'WhatsApp' }[c]} is not available on this server yet`);
+    need(c !== 'push' || user.push.length, 'Turn on phone notifications in Settings first');
+    need(['email', 'push'].includes(c) || user.phoneVerified, 'Verify your phone number in Settings first');
   }
   let sendAt = atColombo(addDays(onDate, -daysBefore), user.notify.hour);
   if (sendAt < new Date()) sendAt = new Date(); // the chosen hour has already passed: send now
