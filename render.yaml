@@ -9,11 +9,10 @@ services:
     plan: starter
     envVars:
       - { key: MONGODB_URI, sync: false }
-      - { key: APP_URL, sync: false }
+      # Render gives the server its own address. Add APP_URL only for a custom domain.
       - { key: JWT_SECRET, generateValue: true }
       - { key: CRON_SECRET, generateValue: true }
-      - { key: EMAIL_HOST, sync: false }
+      - { key: EMAIL_HOST, value: smtp.gmail.com }
       - { key: EMAIL_PORT, value: "587" }
       - { key: EMAIL_USER, sync: false }
       - { key: EMAIL_PASS, sync: false }
-      - { key: EMAIL_FROM, sync: false }

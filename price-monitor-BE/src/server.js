@@ -6,7 +6,9 @@ const jobs = require('./jobs/scheduler');
 const ScrapeRun = require('./models/ScrapeRun');
 
 const PORT = process.env.PORT || 4000;
-if (!process.env.APP_URL && app.hasWebsite) process.env.APP_URL = `http://localhost:${PORT}`;
+// Render and Railway announce the public address themselves.
+const { RENDER_EXTERNAL_URL, RAILWAY_PUBLIC_DOMAIN } = process.env;
+if (!process.env.APP_URL && app.hasWebsite) process.env.APP_URL = RENDER_EXTERNAL_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`);
 (async () => {
   if (!process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.length < 32)) throw new Error('JWT_SECRET must be set (32 characters or more in production). Run: npm run set-jwt-secret');
   await connectDB();

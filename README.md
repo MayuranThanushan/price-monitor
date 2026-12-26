@@ -54,7 +54,7 @@ npm run setup    # once, and again after an update
 npm start        # then open http://localhost:4000
 ```
 
-Setup installs everything, builds the website and makes `price-monitor-BE/.env` with its own private key. If that file is already there, it is left as it is. The first start reads the banks, which takes about five minutes. If the computer was off at 6 in the morning, offers are read the next time you start.
+Setup installs everything, builds the website and makes the two settings files with their own private keys: `price-monitor-BE/.env` for `npm start`, and `.env` for Docker. Files that are already there are left as they are. The first start reads the banks, which takes about five minutes. If the computer was off at 6 in the morning, offers are read the next time you start.
 
 Create your account in the browser, then make yourself an admin to see the bank status pages:
 
@@ -70,7 +70,7 @@ Phone notifications work on the computer itself at `localhost`. To use the app a
 # API, on http://localhost:4000
 cd price-monitor-BE
 npm ci
-cp .env.example .env        # set MONGODB_URI
+cp .env.example .env        # for links to the dev website, set APP_URL=http://localhost:5173
 npm run set-jwt-secret      # writes JWT_SECRET to .env
 npm run create-admin -- you@example.com "a long password" "Your name"
 npm run dev
@@ -85,7 +85,7 @@ npm run dev
 With Docker, both parts and MongoDB run from one command:
 
 ```bash
-cp .env.example .env        # set JWT_SECRET to 32 characters or more
+npm run setup               # makes .env (or copy .env.example and set JWT_SECRET)
 docker compose up -d --build   # http://localhost:4000
 ```
 

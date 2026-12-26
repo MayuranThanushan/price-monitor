@@ -8,7 +8,7 @@ The simplest setup is one container that runs the API, the scheduled jobs and th
 | --- | --- |
 | `MONGODB_URI` | Database address. MongoDB Atlas works. |
 | `JWT_SECRET` | 32 random characters or more. The server will not start without it. |
-| `APP_URL` | The public address, such as `https://cards.example.com`. Reminder links use it. |
+| `APP_URL` | The public address, such as `https://cards.example.com`. Reminder links use it. Render and Railway fill this in themselves, unless you use your own domain. |
 
 Everything else is optional and described in [.env.example](../.env.example). For reminders, see [NOTIFICATIONS.md](NOTIFICATIONS.md).
 
@@ -19,7 +19,8 @@ See [Use it on your own computer](../README.md#use-it-on-your-own-computer): `np
 ## Your own server
 
 ```bash
-cp .env.example .env     # set JWT_SECRET and APP_URL
+npm run setup            # makes .env; or: cp .env.example .env and set JWT_SECRET
+                         # set APP_URL in .env to your public address
 docker compose up -d --build
 docker compose exec app node scripts/create-admin.js you@example.com "a long password" "Your name"
 ```
@@ -28,11 +29,11 @@ Phone notifications and installing the app need HTTPS. Put a reverse proxy with 
 
 ## Render
 
-Choose **New > Blueprint** and pick this repository. [render.yaml](../render.yaml) sets it up and creates the secrets. Enter `MONGODB_URI` and `APP_URL` when asked.
+Choose **New > Blueprint** and pick this repository. [render.yaml](../render.yaml) sets it up and creates the secrets. Enter `MONGODB_URI` when asked, and your email login if you want email reminders. Atlas must allow connections from the host: under **Network Access**, add its addresses, or `0.0.0.0/0` with a strong database password.
 
 ## Railway
 
-Create a project from this repository. [railway.json](../railway.json) selects the Dockerfile. Leave the root directory as the top of the repository, add the settings above, then generate a domain.
+Create a project from this repository. [railway.json](../railway.json) selects the Dockerfile. Leave the root directory as the top of the repository, add `MONGODB_URI` and `JWT_SECRET`, generate a domain, then redeploy so the server learns its address.
 
 If your existing Railway service has its root directory set to `price-monitor-BE`, either clear that to use the single container, or keep it and host the website separately as below.
 
