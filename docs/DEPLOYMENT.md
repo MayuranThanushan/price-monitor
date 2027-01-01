@@ -31,6 +31,14 @@ Phone notifications and installing the app need HTTPS. Put a reverse proxy with 
 
 Choose **New > Blueprint** and pick this repository. [render.yaml](../render.yaml) sets it up and creates the secrets. Enter `MONGODB_URI` when asked, and your email login if you want email reminders. Atlas must allow connections from the host: under **Network Access**, add its addresses, or `0.0.0.0/0` with a strong database password.
 
+The blueprint uses the free plan. Three things to know:
+
+- **It sleeps after 15 minutes without a visit,** and a sleeping server sends no reminders. At [cron-job.org](https://cron-job.org) (free), add a job that opens `https://your-address/api/health` every 10 minutes. Leave `DISABLE_SCHEDULER` unset: the server then runs its own schedule. Render does not promise that this keeps working.
+- **750 free hours a month for the whole workspace.** That covers one server running all month, not two.
+- **Gmail cannot be used,** because ports 25, 465 and 587 are blocked. The blueprint is set for [Brevo](https://www.brevo.com) on port 2525: enter its SMTP login and key as `EMAIL_USER` and `EMAIL_PASS`, and your verified sender as `EMAIL_FROM`. Phone notifications need none of this.
+
+For a server that stays awake by itself, change `plan: free` to `plan: starter` in [render.yaml](../render.yaml). That is paid.
+
 ## Railway
 
 Create a project from this repository. [railway.json](../railway.json) selects the Dockerfile. Leave the root directory as the top of the repository, add `MONGODB_URI` and `JWT_SECRET`, generate a domain, then redeploy so the server learns its address.
@@ -49,7 +57,7 @@ With this split, the installed app opens offline but does not keep answers, beca
 
 ## Hosts that put the server to sleep
 
-Free plans often stop a server that has no visitors, and then nothing is sent. Set `DISABLE_SCHEDULER=true` and a `CRON_SECRET` of 16 characters or more, then have an outside scheduler such as cron-job.org call:
+Free plans often stop a server that has no visitors, and then nothing is sent. On Render, the 10-minute visit described above is enough. Where a server cannot be kept awake, set `DISABLE_SCHEDULER=true` and a `CRON_SECRET` of 16 characters or more, then have an outside scheduler such as cron-job.org call:
 
 | When | Request |
 | --- | --- |

@@ -5,14 +5,18 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
-    # Reminders need a server that stays awake. The free plan sleeps: see docs/DEPLOYMENT.md.
-    plan: starter
+    # Free sleeps after 15 quiet minutes, so reminders need a visit every 10 minutes: see docs/DEPLOYMENT.md.
+    # "starter" stays awake by itself and is paid.
+    plan: free
     envVars:
       - { key: MONGODB_URI, sync: false }
       # Render gives the server its own address. Add APP_URL only for a custom domain.
       - { key: JWT_SECRET, generateValue: true }
       - { key: CRON_SECRET, generateValue: true }
-      - { key: EMAIL_HOST, value: smtp.gmail.com }
-      - { key: EMAIL_PORT, value: "587" }
+      # Render Free blocks ports 25, 465 and 587, so Gmail cannot be used. Brevo also listens on 2525.
+      - { key: EMAIL_HOST, value: smtp-relay.brevo.com }
+      - { key: EMAIL_PORT, value: "2525" }
       - { key: EMAIL_USER, sync: false }
       - { key: EMAIL_PASS, sync: false }
+      # The sender address you verified at Brevo
+      - { key: EMAIL_FROM, sync: false }
